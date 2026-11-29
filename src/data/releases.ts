@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.3.0',
+    date: '2026-11-29',
+    apk: 'hypergolic-0.3.0-3-arm64.apk',
+    summary: 'On Android 11 or later, use your screen lock to protect the workspace and choose which accounts require confirmation before signing. Save and reopen documents in Notepad, or swipe up to close a card in Overview.',
+  },
+  {
     tag: 'v0.2.0',
     date: '2026-11-19',
     apk: 'hypergolic-0.2.0-2-arm64.apk',
@@ -14,8 +20,4 @@ export const releases = [
   },
 ];
 
-export const comingUp = [
-  'Lock your workspace with your phone’s screen lock and choose which accounts ask for confirmation before signing.',
-  'Open and save documents in napplets that support files. Each account keeps its own documents.',
-  'Flick a card upward to close a napplet in Overview.',
-];
+export const comingUp: string[] = [];
