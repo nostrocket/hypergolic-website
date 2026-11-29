@@ -203,7 +203,7 @@ function featureDetail(domain, eligible, metric, query, page) {
   box.append(
     refs,
     link(
-      'Search the v0.2.0 support table for ' + domain,
+      'Search the release capability table for ' + domain,
       '/capabilities/?q=' + encodeURIComponent(domain),
     ),
     facts([
