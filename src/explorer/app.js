@@ -1,4 +1,5 @@
 import { createStore, aggregate, LIMITS } from './model.js';
+import { capabilities, capabilityRelease, releaseSource, support } from '../data/capabilities.ts';
 import {
   lookup,
   catalogueURL,
@@ -13,6 +14,8 @@ const MODES = {
   optionalOnly: 'Optional-only',
   union: 'Union',
 };
+const releaseCapabilities = new Map(capabilities.map((row) => [row.domain, row]));
+const shellSupportTitle = `Hypergolic shell · ${capabilityRelease}`;
 const byId = (id) => document.getElementById(id);
 const utc = (seconds) =>
   new Date(seconds * 1000).toISOString().replace('T', ' ').slice(0, 19) +
@@ -111,6 +114,47 @@ function pagination(current, lastPage, label) {
   return pages;
 }
 
+function supportStatus(status) {
+  const { label, symbol } = support[status];
+  const marker = element('span', symbol, 'shell-status-symbol');
+  marker.setAttribute('aria-hidden', 'true');
+  const item = element('span', undefined, 'shell-status');
+  item.append(marker, element('span', label));
+  return item;
+}
+
+function supportBadge(status, alt) {
+  const badge = element('span', undefined, 'shell-badge');
+  const spark = element('img');
+  spark.src = '/assets/spark-64.png';
+  spark.alt = alt;
+  spark.width = 18;
+  spark.height = 18;
+  badge.append(spark, supportStatus(status));
+  return badge;
+}
+
+function supportLegend() {
+  const legend = element('p', undefined, 'shell-legend');
+  legend.append(element('strong', shellSupportTitle), ...Object.keys(support).map(supportStatus));
+  return legend;
+}
+
+function supportDetail(domain) {
+  const row = releaseCapabilities.get(domain);
+  const panel = element('section', undefined, 'shell-detail');
+  panel.append(
+    element('h3', shellSupportTitle),
+    supportBadge(row?.status ?? 'none', ''),
+    element('p', row?.detail ?? 'This release has no napplet API for this domain.'),
+  );
+  if (row?.status === 'partial') panel.append(element('p', row.remaining, 'muted'));
+  panel.append(row
+    ? link('View in the capability table', '/capabilities/?q=' + encodeURIComponent(domain))
+    : link('Release support report', `${releaseSource}/src/runtime/support-report.ts`));
+  return panel;
+}
+
 function featureGrid(rows, denom, metric, query, page) {
   const grid = element('div', undefined, 'feature-grid');
   const result = rows
@@ -139,6 +183,7 @@ function featureGrid(rows, denom, metric, query, page) {
       element('span', row.domain, 'domain'),
       element('strong', denom ? count + ' / ' + denom : '—'),
       element('small', denom ? percent(count, denom) : 'No sample'),
+      supportBadge(releaseCapabilities.get(row.domain)?.status ?? 'none', 'Hypergolic'),
     );
     grid.append(tile);
   }
@@ -170,6 +215,7 @@ function featureDetail(domain, eligible, metric, query, page) {
     ),
     element('h2', domain),
     element('p', [info.name, info.status].filter(Boolean).join(' · ')),
+    supportDetail(domain),
   );
   const refs = element('p', undefined, 'subtle');
   refs.append(
@@ -202,10 +248,6 @@ function featureDetail(domain, eligible, metric, query, page) {
   }
   box.append(
     refs,
-    link(
-      'Search the release capability table for ' + domain,
-      '/capabilities/?q=' + encodeURIComponent(domain),
-    ),
     facts([
       ['Required only', r.length - both],
       ['Optional only', o.length - both],
@@ -352,7 +394,6 @@ function coverageView(cov, snap) {
 
 export function mountExplorer() {
   const explorer = byId('explorer');
-  const tableDomains = explorer.dataset.domains.split(' ');
   explorer.hidden = false;
   const panel = byId('filter-panel');
   const narrow = matchMedia('(max-width: 600px)');
@@ -496,11 +537,11 @@ export function mountExplorer() {
         ),
       );
     } else {
-      fragment.append(element('h2', MODES[countMode] + ' declarations'));
+      fragment.append(element('h2', MODES[countMode] + ' declarations'), supportLegend());
       const rows = aggregate(eligible);
       const observed = new Set(rows.map((row) => row.domain));
       const term = search.toLowerCase();
-      const missing = tableDomains
+      const missing = [...releaseCapabilities.keys()]
         .filter((domain) => !observed.has(domain) && domain.includes(term))
         .map((domain) => ({ domain, required: 0, optionalOnly: 0, union: 0 }));
       const hasObserved = rows.some((row) => row.domain.includes(term));

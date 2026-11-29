@@ -62,10 +62,11 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 0.35rem;
   text-decoration: none;
 }
-.reference-main a.heat:hover {
-  outline: 1px solid currentColor;
+.reference-main a.heat:is(:hover, :focus-visible) {
+  outline: 2px solid currentColor;
   outline-offset: -5px;
 }
 .heat .domain,
@@ -77,6 +78,57 @@
   line-height: 1.15;
 }
 .heat small {
+  font-size: 1rem;
+}
+.shell-badge,
+.shell-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.shell-badge {
+  max-width: 100%;
+  padding: 0.25rem 0.45rem;
+  background: var(--night);
+  color: var(--ivory);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+.shell-badge img,
+.shell-status-symbol {
+  flex: none;
+}
+.shell-status-symbol {
+  color: var(--accent);
+}
+.shell-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.shell-legend strong {
+  color: var(--ivory);
+}
+.shell-detail {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  max-width: 70ch;
+  margin-block: 1.25rem;
+  padding: 0.85rem 1rem;
+  border-inline-start: 2px solid var(--accent);
+  background: #141c24;
+}
+.shell-detail h3,
+.shell-detail p {
+  margin: 0;
+}
+.shell-detail .shell-badge {
   font-size: 1rem;
 }
 .scale {

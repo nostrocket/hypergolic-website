@@ -2,8 +2,6 @@
 import Reference from '../layouts/Reference.astro';
 import { RELAYS } from '../explorer/live.js';
 import '../styles/explorer.css';
-import { capabilities } from '../data/capabilities';
-const domains = capabilities.map(row => row.domain).join(' ');
 ---
 <Reference active="explorer" title="Napplet explorer" description="Explore signed napplet publications and the capabilities they declare on public Nostr relays." connections={RELAYS}>
   <div class="page-intro" slot="intro">
@@ -11,7 +9,7 @@ const domains = capabilities.map(row => row.domain).join(' ');
     <p>Explore the capabilities napplets declare in signed manifests on three public Nostr relays.</p>
   </div>
   <noscript><p>Enable JavaScript to connect to public relays and explore current publications. The <a href="/capabilities/">capability table</a> can be browsed without JavaScript.</p></noscript>
-  <section id="explorer" data-domains={domains} aria-label="Live napplet data" hidden>
+  <section id="explorer" aria-label="Live napplet data" hidden>
     <div class="live-strip">
       <div><strong id="live-state" role="status">Connecting to relays…</strong><p id="live-summary" class="muted">Starting a read-only session.</p></div>
       <button type="button" id="session-action" disabled>Pause live updates</button>
