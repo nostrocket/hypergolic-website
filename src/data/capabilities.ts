@@ -1,4 +1,7 @@
-export const releaseSource = 'https://github.com/nostrocket/hypergolic/blob/v0.2.0';
+export const capabilityRelease = 'v0.3.0';
+export const capabilityReviewDate = '2026-11-29';
+export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
+const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
 
 const testedPhones = ['Android 16 phone', 'iPhone 16 (iOS 27.0.1)'] as const;
 
@@ -31,7 +34,7 @@ type Capability = {
   status: keyof typeof support;
   detail: string;
   remaining: string;
-  verification?: { platforms: readonly string[]; evidence: string };
+  verification?: { release: string; platforms: readonly string[]; evidence: string };
   estimates: Estimate[];
   references: { label: string; url: string }[];
 };
@@ -39,202 +42,210 @@ type Capability = {
 export const capabilities: Capability[] = [
   {
     domain: 'storage', status: 'full',
-    detail: 'All four storage operations (get, set, remove, keys) in both shared and per-instance storage.',
-    remaining: 'None for the tested v0.2.0 cases.',
-    verification: { platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#storage' },
+    detail: 'Read, write, remove and list values in shared or per-instance storage. Each account, publisher and napplet version has its own storage.',
+    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#storage' },
     estimates: [],
     references: [
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
-      { label: 'Storage operations', url: `${releaseSource}/src/runtime/capability-broker.ts#L42-L50` },
+      { label: 'Storage operations', url: `${releaseSource}/src/runtime/capability-broker.ts` },
       { label: 'Storage draft', url: `${draftSource}/f71e84ebca7474db260346cbfc2d88f41b4e421e/naps/NAP-STORAGE.md` },
     ],
   },
   {
     domain: 'common', status: 'full',
     detail: 'All eight operations, including NIP-19 conversion, profile and follow reads, follow changes, reactions and reports. Social writes require approval. Each signed event must fit within 8 KiB.',
-    remaining: 'None for the tested v0.2.0 cases.',
-    verification: { platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#common' },
+    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#common' },
     estimates: [{ size: 'S' }],
     references: [
       { label: 'Release social operations', url: `${releaseSource}/docs/common-social.md` },
-      { label: 'Social publication', url: `${releaseSource}/src/common/social-plan.ts#L51-L74` },
-      { label: 'Common draft', url: `${draftSource}/8cd0eae8550575771bb616a384e2dfbcade31673/naps/NAP-COMMON.md#L143` },
+      { label: 'Social publication', url: `${releaseSource}/src/common/social-plan.ts` },
+      { label: 'Common draft', url: `${draftSource}/8cd0eae8550575771bb616a384e2dfbcade31673/naps/NAP-COMMON.md` },
     ],
   },
   {
     domain: 'config', status: 'partial',
-    detail: 'Saved per-napplet settings using a supported subset of configuration schemas.',
-    remaining: 'Return a closable subscription from onSchemaError. Support valid schemas that exceed the release’s string and array limits, then verify registration and updates on devices.',
+    detail: 'Register a settings schema, subscribe to values and schema errors, and open a settings editor. An unchanged field follows new defaults. An explicitly saved choice persists.',
+    remaining: 'Support valid schemas beyond the current limits of 4,096 characters per string and 256 items per array. Verify registration and updates on devices.',
     estimates: [{ size: 'S' }],
     references: [
       { label: 'Release behavior', url: `${releaseSource}/docs/notifications-configuration.md` },
-      { label: 'Schema validation', url: `${releaseSource}/src/presentation/config-schema.ts#L101-L108` },
-      { label: 'Config draft', url: `${draftSource}/bed9cb5b1e7c9b5babee8870aa18b12949af1d62/naps/NAP-CONFIG.md#L55` },
+      { label: 'Schema validation', url: `${releaseSource}/src/presentation/config-schema.ts` },
+      { label: 'Config draft', url: `${draftSource}/448013e6d8cb8c75dce49576b3e7c0d46d960eac/naps/NAP-CONFIG.md` },
     ],
   },
   {
     domain: 'cvm', status: 'partial',
-    detail: 'Encrypted requests to known, free providers. Discovery, registry execution, and payments are unavailable.',
-    remaining: 'Implement provider discovery and registry lookup, description and execution. Verify direct calls with a real free provider. Paid calls also need budgets, consent and settlement.',
+    detail: 'Send reviewed, encrypted requests to a known free tool provider. On a pre-release Android build, Funclet returned artist search results and Shiftfield displayed its leaderboard.',
+    remaining: 'Verify direct calls on a physical iPhone. Provider discovery, registry lookup and execution need implementation. Paid calls also need budgets, approval and settlement.',
     estimates: [{ size: 'S', scope: 'Free-provider profile' }, { size: 'XXL', tokens: '900k–2M', scope: 'Broader paid ecosystem' }],
     references: [
-      { label: 'CVM profile', url: `${releaseSource}/docs/cvm.md` },
-      { label: 'CVM request dispatch', url: `${releaseSource}/src/cvm/cvm-session.ts#L49-L55` },
-      { label: 'CVM draft', url: `${draftSource}/28cf1bdb5c6412bfbfcecb79a5a5121e18376f2f/naps/NAP-CVM.md#L21` },
+      { label: 'Pre-release Android provider tests', url: `${releaseSource}/docs/cvm.md#published-provider-checks` },
+      { label: 'CVM request dispatch', url: `${releaseSource}/src/cvm/cvm-session.ts` },
+      { label: 'CVM draft', url: `${draftSource}/28cf1bdb5c6412bfbfcecb79a5a5121e18376f2f/naps/NAP-CVM.md` },
     ],
   },
   {
     domain: 'identity', status: 'partial',
-    detail: 'Public profile, relay preferences, follows, mutes and selected lists for the active account.',
-    remaining: 'Add blocked-user and zap-history reads. Both currently return an error. The estimate covers read-only history.',
+    detail: 'Read the active account’s public key, profile, relay preferences, follows, mutes, accepted badges and selected lists.',
+    remaining: 'Add blocked-user and zap-history reads. Both currently return an error.',
     estimates: [{ size: 'M' }],
     references: [
       { label: 'Release identity coverage', url: `${releaseSource}/docs/public-identity-data.md` },
-      { label: 'Identity reads', url: `${releaseSource}/src/identity/identity-projection.ts#L50-L65` },
-      { label: 'Identity draft', url: `${draftSource}/5ac0490461ca6fec2f0d2e45b4835cf9bc08de24/naps/NAP-IDENTITY.md#L23` },
+      { label: 'Identity reads', url: `${releaseSource}/src/identity/identity-projection.ts` },
+      { label: 'Identity draft', url: `${draftSource}/5ac0490461ca6fec2f0d2e45b4835cf9bc08de24/naps/NAP-IDENTITY.md` },
     ],
   },
   {
     domain: 'inc', status: 'partial',
-    detail: 'Messages and channels between active napplet sessions.',
-    remaining: 'Address each running instance separately. The release uses an app label, so two instances of the same napplet cannot be targeted independently. Verify delivery and closure between instances.',
+    detail: 'Exchange approved topic messages and open channels to a particular running view, including a second instance of the same napplet.',
+    remaining: 'Deliver opaque topics such as napplet:ping. Keep two subscriptions to the same callback independent when either handle closes.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Topic validation', url: `${releaseSource}/src/routing/routing-contract.ts` },
+      { label: 'Guest runtime dependency', url: `${releaseSource}/runtime/package.json` },
+      { label: 'Topic and channel tests', url: `${releaseSource}/tests/routing/inc.test.ts` },
       { label: 'Release routing', url: `${releaseSource}/docs/intent-inc.md` },
-      { label: 'Channel routing', url: `${releaseSource}/src/routing/routing-broker.ts#L185-L193` },
-      { label: 'INC draft', url: `${draftSource}/2578336467bb80fdcd60b250c7159f281f6b9cc9/naps/NAP-INC.md#L74` },
+      { label: 'Channel routing', url: `${releaseSource}/src/routing/routing-broker.ts` },
+      { label: 'INC draft', url: `${draftSource}/377bf939c6c906817084b43dd21d424de646dbc2/naps/NAP-INC.md` },
     ],
   },
   {
     domain: 'intent', status: 'partial',
-    detail: 'Dispatch to installed handlers. Discovery of uninstalled handlers is unavailable.',
-    remaining: 'Resolve root manifests (kind 15129) alongside named manifests and snapshots. Verify discovery, installation consent and delivery to a previously uninstalled handler.',
+    detail: 'Discover installed named and snapshot handlers, choose one and deliver an approved request. Settings can import a published default for an installed handler.',
+    remaining: 'Include root manifests (kind 15129) in handler selection. Looking up and installing an uninstalled recommendation is optional in the pinned draft.',
     estimates: [{ size: 'M' }],
     references: [
       { label: 'Release routing', url: `${releaseSource}/docs/intent-inc.md` },
-      { label: 'Manifest selection', url: `${releaseSource}/src/napplets/verified-artifact.ts#L141-L151` },
-      { label: 'Intent draft', url: `${draftSource}/33ac4ae790da8dc265d00823d65bd1147f45894b/naps/NAP-INTENT.md#L171` },
+      { label: 'Manifest selection', url: `${releaseSource}/src/napplets/verified-artifact.ts` },
+      { label: 'Intent draft', url: `${draftSource}/43cb3a4e855570ec4b90b9cc05f0c721e5ad0aab/naps/NAP-INTENT.md` },
     ],
   },
   {
     domain: 'keys', status: 'partial',
-    detail: 'Hardware keyboard actions and shortcuts for the focused napplet.',
-    remaining: 'Forward eligible unbound key combinations to the shell. The release drops every combination with a modifier. Verify forwarding, bindings and reserved shortcuts with physical keyboards.',
+    detail: 'Register shortcut actions in a focused napplet. On a canvas, button or the unfocused document body, the shell receives eligible unbound key combinations.',
+    remaining: 'Handle other eligible non-text controls while preserving editing and reserved shortcuts. Verify hardware key forwarding and action bindings on both platforms.',
     estimates: [{ size: 'S' }],
     references: [
       { label: 'Release key policy', url: `${releaseSource}/docs/capability-contract.md` },
-      { label: 'Key forwarding', url: `${releaseSource}/runtime/patches/@kehto__shell@0.20.0.patch#L199-L211` },
-      { label: 'Keys draft', url: `${draftSource}/8869a4cf77b023f4b049f47c546910a0280dc1a6/naps/NAP-KEYS.md#L95` },
+      { label: 'Key forwarding', url: `${releaseSource}/runtime/patches/@kehto__shell@0.20.0.patch` },
+      { label: 'Keys draft', url: `${draftSource}/8869a4cf77b023f4b049f47c546910a0280dc1a6/naps/NAP-KEYS.md` },
     ],
   },
   {
     domain: 'link', status: 'full',
-    detail: 'Opens an approved HTTPS link with the device’s handler and reports the outcome. The release allows HTTPS only.',
-    remaining: 'None for the tested v0.2.0 cases.',
-    verification: { platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#link' },
+    detail: 'Open an approved HTTPS link with the device’s handler, or open a verified named napplet from its Nostr address inside Hypergolic.',
+    remaining: 'Repeat the earlier HTTPS device checks and verify named napplet links on both platforms.',
+    verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#link' },
     estimates: [{ size: 'XS' }],
     references: [
       { label: 'Release link policy', url: `${releaseSource}/docs/external-links.md` },
-      { label: 'Link request handling', url: `${releaseSource}/runtime/src/link-adapter.ts#L4-L12` },
-      { label: 'Link draft', url: `${draftSource}/100e5c939ae6b1ea82cc58587c6da45a1cf8a760/naps/NAP-LINK.md#L76` },
+      { label: 'Link request handling', url: `${releaseSource}/runtime/src/link-adapter.ts` },
+      { label: 'Link draft', url: `${draftSource}/100e5c939ae6b1ea82cc58587c6da45a1cf8a760/naps/NAP-LINK.md` },
     ],
   },
   {
     domain: 'media', status: 'partial',
-    detail: 'Foreground HTTPS MP4 playback and bounded MP3 radio.',
-    remaining: 'Deliver session metadata updates to the player. The guest can send an update, but the runtime drops it. Verify title changes and playback controls on both native players.',
+    detail: 'Play foreground HTTPS MP4 video and MP3 radio in the shell. Live radio is limited to 15 minutes or 32 MiB per session.',
+    remaining: 'Apply a napplet’s metadata updates to the player. Verify title changes and playback controls on Android and iOS.',
     estimates: [{ size: 'L' }],
     references: [
       { label: 'Release playback profile', url: `${releaseSource}/docs/media-playback.md` },
-      { label: 'Media message handling', url: `${releaseSource}/runtime/src/media-wire.ts#L53-L61` },
-      { label: 'Media draft', url: `${draftSource}/7806f438530251fce5129f8e6239d6b642278759/naps/NAP-MEDIA.md#L181` },
+      { label: 'Media message handling', url: `${releaseSource}/runtime/src/media-wire.ts` },
+      { label: 'Media draft', url: `${draftSource}/7806f438530251fce5129f8e6239d6b642278759/naps/NAP-MEDIA.md` },
     ],
   },
   {
     domain: 'notify', status: 'full',
     detail: 'In-app notifications with channel permissions, badges, action buttons, body clicks and dismissals.',
-    remaining: 'None for the tested v0.2.0 cases.',
-    verification: { platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#notify' },
+    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#notify' },
     estimates: [{ size: 'S' }],
     references: [
       { label: 'Release behavior', url: `${releaseSource}/docs/notifications-configuration.md` },
-      { label: 'Notification centre', url: `${releaseSource}/src/shell/Notifications.tsx#L18` },
-      { label: 'Notify draft', url: `${draftSource}/67877ef6c31ec8acee3125c1d8b4c781010e37dc/naps/NAP-NOTIFY.md#L227` },
+      { label: 'Notification centre', url: `${releaseSource}/src/shell/Notifications.tsx` },
+      { label: 'Notify draft', url: `${draftSource}/e14f5c9d6a6dd2a69ccf79668c4a3c1e955e1ac9/naps/NAP-NOTIFY.md` },
     ],
   },
   {
     domain: 'outbox', status: 'partial',
-    detail: 'Relay resolution, event lookup, queries, subscriptions, and approved publication under the release’s routing limits.',
+    detail: 'Resolve relay lists, look up events, query up to 200 events, subscribe, and publish after approval.',
     remaining: 'Limit each publication to the single signed event allowed by the draft. The release can also send a signed relay list. Verify routing with real relays on both platforms.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Build 3 public reads', url: '/capabilities/v0.3.0/tests/#outbox' },
       { label: 'Release routing and divergence', url: `${releaseSource}/docs/outbox-routing.md` },
-      { label: 'Publication plan', url: `${releaseSource}/src/outbox/publication-plan.ts#L41` },
-      { label: 'Outbox draft', url: `${draftSource}/8865f73d52a4864afee145f28d26520476273927/naps/NAP-OUTBOX.md#L285` },
+      { label: 'Publication plan', url: `${releaseSource}/src/outbox/publication-plan.ts` },
+      { label: 'Outbox draft', url: `${draftSource}/8865f73d52a4864afee145f28d26520476273927/naps/NAP-OUTBOX.md` },
     ],
   },
   {
     domain: 'relay', status: 'partial',
-    detail: 'Queries, subscriptions, and approved publication. Encrypted publication is unavailable.',
+    detail: 'Query and subscribe to public events, and publish cleartext events after approval. Public subscriptions skip encrypted events and continue delivering other posts.',
     remaining: 'Implement encrypted publication and decrypt incoming encrypted events for the intended recipient. Verify both directions with real relays.',
     estimates: [{ size: 'L' }],
     references: [
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
-      { label: 'Subscription delivery', url: `${releaseSource}/src/network/relay-subscriptions.ts#L34-L38` },
-      { label: 'Relay draft', url: `${draftSource}/9f30b3505335a52c574ff570576687d6467021ff/naps/NAP-RELAY.md#L257` },
+      { label: 'Subscription delivery', url: `${releaseSource}/src/network/relay-subscriptions.ts` },
+      { label: 'Relay draft', url: `${draftSource}/0be8abce18beb46ca37bd4ddd042f58d30b4eedc/naps/NAP-RELAY.md` },
     ],
   },
   {
     domain: 'resource', status: 'partial',
-    detail: 'Bounded HTTPS, Blossom, one-hop Nostr, and data: reads.',
-    remaining: 'Return canonical base64 in public byte results. The release returns a Blob. Check the revised format for single reads, bulk results and cancellation.',
-    estimates: [{ size: 'M' }],
+    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. The web API returns Blobs and converts supported static SVG images to PNG.',
+    remaining: 'Resolve and verify Hashtree references, including encrypted chunks. The adapter currently returns an unsupported-scheme error for htree URLs.',
+    estimates: [{ size: 'M', scope: 'Resource reads with a Hashtree backend' }],
     references: [
+      { label: 'Supported schemes', url: `${releaseSource}/src/resources/resource-contract.ts` },
       { label: 'Release resource profile', url: `${releaseSource}/docs/resource-access.md` },
-      { label: 'Resource response', url: `${releaseSource}/runtime/src/resource-adapter.ts#L49-L69` },
-      { label: 'Resource draft', url: `${draftSource}/ae5b9c64ab8a4d8909f288829a01e99d6bd713bc/naps/NAP-RESOURCE.md#L85` },
+      { label: 'Resource response', url: `${releaseSource}/runtime/src/resource-adapter.ts` },
+      { label: 'Resource draft', url: `${draftSource}/8c0645d32ceb159bc3e8bcec1107a92862b7e86a/naps/NAP-RESOURCE.md` },
     ],
   },
   {
     domain: 'shell', status: 'partial',
-    detail: 'Startup handshake and capability discovery for the calling napplet.',
-    remaining: 'Allow an authenticated napplet to use its other granted domains before the shell handshake completes. The release waits for the handshake. Verify early calls on both platforms.',
+    detail: 'Modern published napplets can discover and call granted domains before the shell reports its environment. The shell also reports the current services.',
+    remaining: 'Older publications that use the legacy transport still depend on the startup handshake. Verify early access and scoped discovery across supported guest formats.',
     estimates: [{ size: 'XS' }],
     references: [
-      { label: 'Extension', url: 'https://github.com/napplet/naps/pull/142' },
-      { label: 'Session readiness', url: `${releaseSource}/runtime/src/main.ts#L301-L314` },
-      { label: 'Shell draft', url: `${draftSource}/04d433674bce16795e860f9006bfa87a8e02e25c/naps/NAP-SHELL.md#L120` },
+      { label: 'Early discovery checks', url: `${releaseSource}/tools/conformance/host.mjs` },
+      { label: 'Published guest transports', url: `${releaseSource}/docs/published-open.md#guest-transport` },
+      { label: 'Startup behavior', url: `${releaseSource}/runtime/patches/@kehto__shell@0.20.0.patch` },
+      { label: 'Session readiness', url: `${releaseSource}/runtime/src/main.ts` },
+      { label: 'Shell draft', url: `${draftSource}/377bf939c6c906817084b43dd21d424de646dbc2/naps/NAP-SHELL.md` },
     ],
   },
   {
     domain: 'theme', status: 'full',
     detail: 'Supplies background, text and primary colours and broadcasts changes when the system switches appearance.',
-    remaining: 'None for the tested v0.2.0 cases.',
-    verification: { platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#theme' },
+    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#theme' },
     estimates: [{ size: 'XS' }],
     references: [
-      { label: 'Theme service', url: `${releaseSource}/runtime/src/shell-theme.ts#L6-L20` },
-      { label: 'Theme draft', url: `${draftSource}/50f918ccdcb5b94a6465c84e12036275e8984da7/naps/NAP-THEME.md#L129` },
+      { label: 'Theme service', url: `${releaseSource}/runtime/src/shell-theme.ts` },
+      { label: 'Theme draft', url: `${draftSource}/5ac0490461ca6fec2f0d2e45b4835cf9bc08de24/naps/NAP-THEME.md` },
     ],
   },
   {
     domain: 'upload', status: 'full',
     detail: 'Uploads approved raw bytes to Blossom, reports progress and returns a URL, SHA-256 hash, size and media type.',
-    remaining: 'None for the tested v0.2.0 cases.',
-    verification: { platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#upload' },
+    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#upload' },
     estimates: [{ size: 'M' }],
     references: [
       { label: 'Release upload workflow', url: `${releaseSource}/docs/upload-access.md` },
-      { label: 'Upload completion', url: `${releaseSource}/src/uploads/upload-service.ts#L238-L252` },
-      { label: 'Upload draft', url: `${draftSource}/f5cc981e527e2cc1572793a7a6e5082e5271ac49/naps/NAP-UPLOAD.md#L269` },
+      { label: 'Upload completion', url: `${releaseSource}/src/uploads/upload-service.ts` },
+      { label: 'Upload draft', url: `${draftSource}/a7cc17463cbf5d9cb87884b31071bc4fc826034c/naps/NAP-UPLOAD.md` },
     ],
   },
   {
     domain: 'neighbor', status: 'none',
-    detail: 'No Neighbor API in v0.2.0.',
+    detail: 'The release exposes no Neighbor API.',
     remaining: 'Let users choose peers per neighborhood, issue per-napplet addresses, route events and blobs, and revoke access across reconnects. Production sizing assumes one working transport on both platforms. FIPS interoperability also requires an iOS peer connection and event exchange with Myco.',
     estimates: [{ size: 'XL', scope: 'Production, one transport' }, { size: 'M', scope: 'Two-phone LAN prototype' }, { size: 'XXL', scope: 'FIPS + Myco interoperability' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/146' },
     ],
   },
@@ -244,6 +255,7 @@ export const capabilities: Capability[] = [
     remaining: 'Hypothetical completion of the withdrawn draft would integrate paired LAN components in ordinary builds and verify pairing, delivery, forwarding and revocation on devices.',
     estimates: [{ size: 'L' }],
     references: [
+      releaseGrants,
       { label: 'Mesh implementation guide', url: `${releaseSource}/docs/mesh-lan-profile.md` },
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/122' },
     ],
@@ -254,6 +266,7 @@ export const capabilities: Capability[] = [
     remaining: 'Integrate one wallet backend for quotes, approval, sending and status. Recover interrupted payments without paying twice when the first outcome is unknown.',
     estimates: [{ size: 'XL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/30' },
     ],
   },
@@ -263,6 +276,7 @@ export const capabilities: Capability[] = [
     remaining: 'Implement queued, cancellable proof-of-work jobs with progress, pause, resume and approved publication. Test battery use and foreground transitions on devices.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/39' },
     ],
   },
@@ -272,6 +286,7 @@ export const capabilities: Capability[] = [
     remaining: 'Extend existing verified reads and approved uploads with standalone endpoints, server lists, authorization and blob management, including deletion.',
     estimates: [{ size: 'L' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/71' },
     ],
   },
@@ -281,16 +296,19 @@ export const capabilities: Capability[] = [
     remaining: 'Resolve mutable roots, verify and traverse trees, read and write files, publish roots and manage pins, transfers and jobs. Assumes a reusable HTS-01 library.',
     estimates: [{ size: 'XL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/73' },
     ],
   },
   {
-    domain: 'fs', status: 'none',
-    detail: 'No standalone API.',
-    remaining: 'Implement a virtual filesystem with scoped paths, atomic writes, revisions, watches and consent for shared or destructive changes.',
+    domain: 'fs', status: 'partial',
+    detail: 'List, open, read and save files in a private Documents folder for each account and napplet. Notepad can reopen an edited document after a restart.',
+    remaining: 'Add nested folders, file removal, moves and watches. Verify the existing document picker and saved files on a physical iPhone.',
     estimates: [{ size: 'L' }],
     references: [
-      { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/88' },
+      { label: 'Documents and device checks', url: `${releaseSource}/docs/documents.md` },
+      { label: 'File operations', url: `${releaseSource}/src/files/documents.ts` },
+      { label: 'File System draft', url: `${draftSource}/bd1b9e912f05203bf38f7a1b04f920744fe6d625/naps/NAP-FS.md` },
     ],
   },
   {
@@ -299,6 +317,7 @@ export const capabilities: Capability[] = [
     remaining: 'Embed a torrent engine on both platforms. Add retained jobs, file selection, verified range reads, seeding, recovery and storage controls.',
     estimates: [{ size: 'XXL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/72' },
     ],
   },
@@ -308,6 +327,7 @@ export const capabilities: Capability[] = [
     remaining: 'Integrate an external downloader, queue, history and job controls. Authorize access to completed output separately. An embedded Usenet engine would add scope.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/136' },
     ],
   },
@@ -317,6 +337,7 @@ export const capabilities: Capability[] = [
     remaining: 'Integrate a reusable Soulseek engine for search, peer browsing, downloads, transfer controls and bounded access to completed files.',
     estimates: [{ size: 'XL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/135' },
     ],
   },
@@ -326,6 +347,7 @@ export const capabilities: Capability[] = [
     remaining: 'Integrate scoped repository handles and object reads. The estimate includes writes and publication. The five required read and lifetime operations would take less work.',
     estimates: [{ size: 'XL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/137' },
     ],
   },
@@ -335,6 +357,7 @@ export const capabilities: Capability[] = [
     remaining: 'Expose the existing verified catalogue as a read-only snapshot. Return opaque IDs that select the same publisher and handler in Intent.',
     estimates: [{ size: 'S' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/95' },
     ],
   },
@@ -344,6 +367,7 @@ export const capabilities: Capability[] = [
     remaining: 'Add relay filter counts, distinguish an unavailable count from zero and avoid counting the same result twice across sources.',
     estimates: [{ size: 'S' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/69' },
     ],
   },
@@ -353,6 +377,7 @@ export const capabilities: Capability[] = [
     remaining: 'Integrate one encrypted messaging protocol end to end, including history, sending, live delivery, account-isolated storage and relay recovery.',
     estimates: [{ size: 'XL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/74' },
     ],
   },
@@ -362,24 +387,29 @@ export const capabilities: Capability[] = [
     remaining: 'Implement accounts, credentials, mailbox and thread reads, composition and sending. Give reader and composer napplets separate grants.',
     estimates: [{ size: 'XL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/139' },
     ],
   },
   {
-    domain: 'lists', status: 'none',
-    detail: 'No napplet-facing API.',
-    remaining: 'Extend follow-list mutation to NIP-51 and NIP-65 lists. Preserve unrelated entries and relay markers, then recheck the latest list before signing.',
+    domain: 'lists', status: 'partial',
+    detail: 'With Lists and Relay access, a napplet can ask to add one named napplet to the account’s public recommendations. The shell checks the existing list and reviews the change before signing.',
+    remaining: 'Support removals, other list types, multiple entries and private items. The current operation edits only the public napplets curation list.',
     estimates: [{ size: 'M' }],
     references: [
-      { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/68' },
+      { label: 'Public recommendations', url: `${releaseSource}/docs/discovery.md#details-and-public-recommendations` },
+      { label: 'List operations', url: `${releaseSource}/src/lists/napplet-recommendations.ts` },
+      { label: 'Build 3 signing review', url: '/capabilities/v0.3.0/tests/#lists' },
+      { label: 'Lists draft', url: `${draftSource}/7cf00cdb7bca6bb59dc5ef082e9fe8ac9278fa46/naps/NAP-LISTS.md` },
     ],
   },
   {
     domain: 'navigation', status: 'none',
-    detail: 'No napplet-facing API.',
+    detail: 'The shell handles Back, Overview and fullscreen navigation. Napplets have no Navigation API for their own history.',
     remaining: 'Keep per-instance history of committed intent locations. Replay Back and Forward to the same instance and reconcile the location it reports.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/126' },
     ],
   },
@@ -389,6 +419,7 @@ export const capabilities: Capability[] = [
     remaining: 'Add device selection, scoped GATT sessions, service discovery, reads, writes, notifications and teardown. Test real peripherals on both platforms.',
     estimates: [{ size: 'L' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/62' },
     ],
   },
@@ -398,6 +429,7 @@ export const capabilities: Capability[] = [
     remaining: 'Add microphone consent, native recording, bounded encoded output, cancellation and teardown on interruption or account change. Test physical microphones on both platforms.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/94' },
     ],
   },
@@ -407,15 +439,18 @@ export const capabilities: Capability[] = [
     remaining: 'Integrate one documented display backend. Enumerate devices, issue opaque IDs, translate logical RGB updates and handle disconnects.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/97' },
     ],
   },
   {
     domain: 'gamepad', status: 'none',
-    detail: 'No napplet-facing API.',
+    detail: 'The shell can show touch controls for games. Napplets have no Gamepad API for reading physical controller input.',
     remaining: 'Route physical controller input through the shell to the focused napplet. Test connection changes and focus transfers with real controllers.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
+      { label: 'Game controls', url: `${releaseSource}/docs/workspace-storage.md#game-controls` },
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/130' },
     ],
   },
@@ -425,6 +460,7 @@ export const capabilities: Capability[] = [
     remaining: 'Mediate coarse, precise and background access separately. Reconcile OS permissions and grants and enforce the restriction on direct WebView geolocation.',
     estimates: [{ size: 'L' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/125' },
     ],
   },
@@ -434,6 +470,7 @@ export const capabilities: Capability[] = [
     remaining: 'Mediate native sensor sampling with permission and focus checks. Verify that unfocused frames cannot keep reading sensors directly.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/124' },
     ],
   },
@@ -443,6 +480,7 @@ export const capabilities: Capability[] = [
     remaining: 'Implement device selection, open, read, write, close, permissions and disconnect recovery. Assumes a chosen accessory with a viable transport on both platforms.',
     estimates: [{ size: 'L' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/61' },
     ],
   },
@@ -452,6 +490,7 @@ export const capabilities: Capability[] = [
     remaining: 'Implement shell-owned sessions and Nostr signaling for negotiation, send, receive and termination. Test two devices across different networks.',
     estimates: [{ size: 'L' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/59' },
     ],
   },
@@ -461,15 +500,18 @@ export const capabilities: Capability[] = [
     remaining: 'Integrate one hosted model provider, shell-owned credentials, prompt-disclosure consent, generation, partial results and cancellation.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/134' },
     ],
   },
   {
     domain: 'system', status: 'none',
-    detail: 'No napplet-facing API.',
+    detail: 'The workspace menu shows diagnostics for a published napplet. Napplets have no System API to read diagnostics.',
     remaining: 'Expose scoped diagnostics for capabilities, services, relays, cache and media. Verify isolation of each napplet’s private state.',
     estimates: [{ size: 'S' }],
     references: [
+      releaseGrants,
+      { label: 'Workspace diagnostics', url: `${releaseSource}/src/shell/NappletDiagnostics.tsx` },
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/64' },
     ],
   },
@@ -479,15 +521,17 @@ export const capabilities: Capability[] = [
     remaining: 'Let a napplet register tools for an authorized agent. Add consumer authorization, attribution, schema validation, invocation, progress and cancellation.',
     estimates: [{ size: 'L' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/150' },
     ],
   },
   {
     domain: 'worker', status: 'none',
-    detail: 'No napplet-facing API. Local browser workers are available separately.',
+    detail: 'Local blob workers are enabled for one reviewed Mapplets release. Other ordinary published napplets cannot start them. The separate Worker API is unavailable.',
     remaining: 'Add runtime-owned worker creation, isolated execution, ordered messaging, termination and cleanup.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Worker policy', url: `${releaseSource}/docs/local-workers.md` },
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/107' },
     ],
@@ -498,6 +542,7 @@ export const capabilities: Capability[] = [
     remaining: 'Settle how the deferred class proposal fits current manifests and grants, then implement posture assignment and reporting. Sizing assumes a settled contract.',
     estimates: [{ size: 'M' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/16' },
     ],
   },
@@ -507,6 +552,7 @@ export const capabilities: Capability[] = [
     remaining: 'Resolve the class model, then enforce reviewed per-origin grants for fetch, sockets and event streams. Verify revocation and isolation in both WebViews.',
     estimates: [{ size: 'XL' }],
     references: [
+      releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/19' },
     ],
   },

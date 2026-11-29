@@ -1,30 +1,27 @@
 ---
-import { capabilities } from '../data/capabilities';
-import { referenceSample } from '../explorer/compatibility.js';
+import { capabilities, capabilityRelease } from '../data/capabilities';
+import { describeCompatibilitySample, selectCompatibilitySample } from '../explorer/compatibility.js';
 
 const supported = capabilities.filter(({ status }) => status === 'full' || status === 'partial').map(({ domain }) => domain);
-const { matched, total, relays, observedAt } = referenceSample;
-const percent = Math.round(100 * matched / total);
-const observed = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short',
-}).format(observedAt * 1000);
+const sample = selectCompatibilitySample(capabilityRelease, null);
+const { percent, population, observation } = describeCompatibilitySample(sample);
 ---
 
-<div class="page-intro compatibility-hero" data-compatibility-hero data-supported-domains={supported.join(' ')}>
+<div class="page-intro compatibility-hero" data-compatibility-hero data-release={capabilityRelease} data-supported-domains={supported.join(' ')}>
   <div class="hero-intro">
-    <p class="release">Hypergolic v0.2.0</p>
+    <p class="release">Hypergolic {capabilityRelease}</p>
     <h1>Capability table</h1>
     <p class="summary">See which capabilities napplets can use in Hypergolic and what remains to implement or test.</p>
   </div>
   <section class="metric" aria-labelledby="compatibility-label">
     <h2 id="compatibility-label">Estimated compatibility</h2>
-    <p class="value"><span data-percent>{percent}</span><span data-percent-sign>%</span></p>
-    <p class="population" data-population>{matched} of {total} sampled napplets match on required capabilities.</p>
-    <p class="observation" data-observation>Historical sample · {relays} relays · {observed}</p>
+    <p class="value"><span data-percent>{percent}</span><span data-percent-sign hidden={!sample?.total}>%</span></p>
+    <p class="population" data-population>{population}</p>
+    <p class="observation" data-observation>{observation && `Recorded sample · ${observation}`}</p>
     <details class="method">
       <summary>How it’s counted</summary>
-      <p>Each eligible root or named publication counts once. A napplet matches when every required domain in its signed manifest has Full or Partial support in Hypergolic v0.2.0. A napplet with no required domains also matches. Optional domains have no effect on the count.</p>
-      <p>Partial support may omit an operation a napplet needs. The estimate covers publications observed on the sampled relays. <a href="/explorer/">Inspect the publications and relay coverage.</a></p>
+      <p>Each eligible root or named publication counts once. A signed manifest matches when every required domain has Full or Partial support in Hypergolic {capabilityRelease}. A manifest with no required domains also matches. If it requires Lists, it must also declare Relay as required or optional.</p>
+      <p>The estimate compares declarations from a bounded relay sample. Partial support can leave an operation unavailable. Running a napplet on a device tests its actual workflow. <a href="/explorer/">Inspect the publications and relay coverage.</a></p>
     </details>
   </section>
 </div>

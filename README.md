@@ -13,7 +13,7 @@ Hypergolic brings small Nostr apps called *napplets* into one Android workspace.
 
 ## Capabilities and relay data
 
-The [capability table](https://hypergolic.sh/capabilities/) documents Android v0.2.0 and links to its release sources. The [napplet explorer](https://hypergolic.sh/explorer/) opens read-only WebSocket connections from the visitor’s browser to nos.lol, relay.ditto.pub and relay.primal.net. Opening the explorer shares the visitor’s IP address with those relays. A visitor can pause the session or start a fresh observation.
+The [capability table](https://hypergolic.sh/capabilities/) describes the audited Android release and links each domain to its sources and available test evidence. The [napplet explorer](https://hypergolic.sh/explorer/) opens read-only WebSocket connections from the visitor’s browser to nos.lol, relay.ditto.pub and relay.primal.net. Opening the explorer shares the visitor’s IP address with those relays. A visitor can pause the session or start a fresh observation.
 
 The explorer verifies signed events before selecting the latest root or named publication per Nostr identity. Its heatmap covers every domain in the release table plus additional domains observed on the relays. Counts show required and optional declarations on comparable heads. Snapshot versions, legacy publications and exclusions are available under Publications. Coverage lists the observation window, per-relay limits, failures and targeted deletion checks. Results vary with the relay set, session time and retention. Opening a shared URL repeats the query against the current observation.
 
@@ -42,7 +42,7 @@ Pull requests targeting `main` build and package the site. Pushes to `main` publ
 
 ## Contributing
 
-Release highlights, upcoming features and the current Android download asset live in [src/data/releases.ts](src/data/releases.ts). Homepage layout and copy live in [src/pages/index.astro](src/pages/index.astro). The responsive layout and typography live in [src/styles/site.css](src/styles/site.css), and the site’s images and fonts live in [public/assets](public/assets/). Run `pnpm run build:pages` to check your changes before opening a pull request.
+Release highlights, upcoming features and the current Android download asset live in [src/data/releases.ts](src/data/releases.ts). When updating the release, audit [the capability data](src/data/capabilities.ts) against the same application tag and keep device reports tied to their tested builds. Homepage layout and copy live in [src/pages/index.astro](src/pages/index.astro). The responsive layout and typography live in [src/styles/site.css](src/styles/site.css), and the site’s images and fonts live in [public/assets](public/assets/). Run `pnpm run build:pages` to check your changes before opening a pull request.
 
 ## License
 

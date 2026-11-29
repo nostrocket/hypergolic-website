@@ -22,7 +22,7 @@ class Page(HTMLParser):
         if tag == "tr":
             self.domain = attrs.get("data-domain")
         if tag == "a" and self.domain and "cap-verified" in attrs.get("class", "").split():
-            self.proof_links.append((self.domain, attrs.get("href", "")))
+            self.proof_links.append((self.domain, attrs.get("data-tested-release"), attrs.get("href", "")))
         for name in ("href", "src"):
             if attrs.get(name):
                 self.urls.append(attrs[name])
@@ -47,12 +47,15 @@ if (dist / "CNAME").read_text().strip() != hostname:
 
 references = []
 home_links = ("/capabilities/", "/explorer/", "/insights/")
-evidence_route = "/capabilities/v0.2.0/tests/"
+evidence_routes = tuple(
+    f"/capabilities/{report.parent.name}/tests/"
+    for report in sorted((dist.parent / "src/pages/capabilities").glob("v*/tests.md"))
+)
 edition_routes = tuple(
     f"/insights/{edition.stem}/"
     for edition in sorted((dist.parent / "data" / "insights").glob("????-??-??.json"))
 )
-routes = ("/", *home_links, evidence_route, *edition_routes)
+routes = ("/", *home_links, *evidence_routes, *edition_routes)
 page_ids = {}
 for route in routes:
     page = Page()
@@ -64,8 +67,9 @@ for route in routes:
         raise SystemExit(f"Expected the canonical URL for {route} to be {page_url}")
     if route == "/" and not all(path in page.urls for path in home_links):
         raise SystemExit("The homepage must link to capabilities, Explorer and Insights")
-    for domain, href in page.proof_links:
-        if urljoin(page_url, href) != urljoin(origin, f"{evidence_route}#{domain}"):
+    for domain, release, href in page.proof_links:
+        report = f"/capabilities/{release}/tests/"
+        if report not in evidence_routes or urljoin(page_url, href) != urljoin(origin, f"{report}#{domain}"):
             raise SystemExit(f"The {domain} verification badge must link to its release test section")
     references.extend((page_url, ref) for ref in page.urls)
 
