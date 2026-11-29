@@ -20,4 +20,7 @@ export const releases = [
   },
 ];
 
-export const comingUp: string[] = [];
+export const comingUp: string[] = [
+  'Choose a file from your phone when a napplet asks you to open one. The napplet gets its own copy.',
+  'Play compatible games with an Xbox controller on Android or iPhone. Buttons and sticks control only the active napplet.',
+];
