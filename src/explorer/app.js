@@ -7,6 +7,7 @@ import {
   checkedOn,
   schemaURL,
 } from './catalogue.js';
+import { featureSummary } from './feature-summaries.js';
 import { startLive, LIVE_LIMITS } from './live.js';
 
 const MODES = {
@@ -214,7 +215,8 @@ function featureDetail(domain, eligible, metric, query, page) {
       route({ feature: null, publication: null, pubq: null, page: null }),
     ),
     element('h2', domain),
-    element('p', [info.name, info.status].filter(Boolean).join(' · ')),
+    element('p', featureSummary(domain) ?? 'The Explorer has no description for this feature yet.', 'feature-summary'),
+    element('p', info.spec ? info.name + ' · ' + info.status : info.status, 'subtle'),
     supportDetail(domain),
   );
   const refs = element('p', undefined, 'subtle');
