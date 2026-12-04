@@ -1,12 +1,8 @@
 import { createHash } from 'node:crypto';
 import { aggregate } from '../explorer/model.js';
 import { getEventHash, verifyEvent } from 'nostr-tools/pure';
-import { decode } from 'nostr-tools/nip19';
-
-export const publisher = 'npub1r6rs2v9s3lsw6ta6y6gst4f3ad903s208gwkmw4zs0nsd0cpe5ysmu8ac4';
-export const publisherKey = decode(publisher).data;
-export const prototypeKind = 7801;
-export const seriesTag = 'hypergolic-napplet-insights';
+import { cardFields, cardLimit, contentLimit, inWeek, publisher, seriesTag, validSnapshot } from './contract.js';
+export { publisher, publisherKey, prototypeKind, seriesTag } from './contract.js';
 
 const day = 86400000;
 
@@ -82,6 +78,28 @@ export function createEdition({ store, coverage, observedAt, week, kind }) {
       content: JSON.stringify(snapshot),
     },
   };
+}
+
+// Opt-in construction for local previews. Production queue and approval use their original template.
+export function cardSnapshot(snapshot, manifest) {
+  if (manifest.weekStartUtc !== snapshot.weekStartUtc ||
+      createHash('sha256').update(JSON.stringify(manifest)).digest('hex') !== snapshot.manifestSha256) {
+    throw new Error('Inline cards require the digest-matched weekly manifest.');
+  }
+  if (snapshot.methodVersion !== 2) throw new Error('Inline cards require UTC publication dates.');
+  const result = { ...snapshot, schemaVersion: 2, weeklyCards: [] };
+  for (const row of manifest.napplets) {
+    if (!inWeek(row.publishedAt, snapshot.weekStartUtc) || row.coordinate.length > 512) continue;
+    const card = cardFields({ ...row, title: row.title.slice(0, 160), description: (row.description ?? '').slice(0, 140) });
+    result.weeklyCards.push(card);
+    if (new TextEncoder().encode(JSON.stringify(result)).length > contentLimit) {
+      result.weeklyCards.pop();
+      break;
+    }
+    if (result.weeklyCards.length === cardLimit) break;
+  }
+  if (!validSnapshot(result)) throw new Error('Invalid weekly snapshot or inline cards.');
+  return result;
 }
 
 export function verifyApproval(event, unsigned, expectedPubkey) {

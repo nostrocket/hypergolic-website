@@ -88,6 +88,69 @@ artwork, put each available icon under `data/insights/icons/<sha256>`. The
 build checks the bytes against the signed manifest's hash and renders a
 letter fallback when an icon is unavailable.
 
+### Read editions from Nostr
+
+The static Insights page starts with its verified archive. On each visit it reads kind
+7801 from the three Explorer relays, filtering by the pinned Exosquare public key and
+the `hypergolic-napplet-insights` topic. The reader verifies the event ID, signature,
+series, UTC week, coverage and aggregate schema before including an edition. The
+recent-history request asks for 128 events per relay. Direct links also query the
+signed week tag or legacy event ID. Discovery has a nine-second deadline.
+
+The two archived weeks keep their dated paths and static signed JSON. New editions
+use `/insights/?week=YYYY-MM-DD`; links to unindexed v1 events add their event ID.
+Reloading a shared URL uses the static Insights entry point on GitHub Pages.
+Browsers with JavaScript disabled can read the bundled archive. Link-preview
+crawlers get the static index metadata for query-string editions.
+
+Events with the same ID count once. Within a UTC week the earliest original wins.
+A correction names its immediate predecessor in the signed `supersedes` field,
+uses the same author and week, and has an equal or later signing timestamp. At a
+fork the newest direct child wins. Timestamp ties use the lowest hexadecimal
+event ID. The reader looks up missing parents by exact ID, up to four rounds
+of 32 IDs within the lookup deadline. A correction takes effect once its chain
+connects to the original.
+
+#### Weekly card contract
+
+The existing v1 format remains readable. Its digest authenticates the corresponding
+archive manifest. Relay-only v1 editions can supply totals and charts. The page
+explains when a positive weekly count has no individual card details.
+
+The proposed v2 keeps those fields, changes `schemaVersion` to 2, and adds
+`weeklyCards` to signed content plus a signed `["d", weekStartUtc]` index tag.
+Method 2 counts each head's signed publication timestamp within the half-open UTC
+week. Each card carries its Explorer coordinate or event ID, title (160 characters),
+description (140), publication timestamp and optional raster icon hash and MIME.
+The reader accepts up to 32 unique cards in 48 KiB of UTF-8 content. When cards
+are capped, the page shows the signed total and how many cards are available.
+
+Using the Nov 30 manifest, the v2 projection includes all 20 weekly cards in
+7,530 bytes of content. The v1 content is 2,025 bytes and the full manifest is
+195,800 bytes. The dashboard needs only the card projection. If full-manifest
+inspection is added later, the publisher can upload the exact UTF-8 manifest bytes
+under the existing signed SHA-256 on an agreed Blossom server. That feature would
+need a byte limit, digest comparison before JSON parsing and a matching week.
+The current reader performs no remote manifest lookup.
+
+Card art uses content hashes on `blossom.primal.net`, whose current delivery host
+is `r2a.primal.net`. The browser limits outbound connections, omits credentials
+and referrers, checks the response's raster format and SHA-256, then displays a
+local blob URL. The budget is 32 unique declarations, three simultaneous reads,
+128 KiB and five seconds per image. Initials remain visible when an image fails.
+
+#### Local review
+
+Use Node 26 and `pnpm install --frozen-lockfile`. Run `pnpm run build:pages` and
+serve `dist/` at the web root to review the official read-only site. For the fixture
+preview run `node scripts/preview-insights.mjs` and open
+`http://127.0.0.1:4481/insights/?week=2026-12-07`. The loopback relay on port 4482
+returns an original, a duplicate and a correction signed by a disposable in-memory
+key. This artificial week reuses Nov 30 card data. The fixture author is compiled
+into the development session only. The ordinary Friday collector still produces
+the existing signed-content format for review. Enabling v2 in that workflow is
+a separate publisher decision.
+
 ### Publish an official Exosquare edition
 
 Run these commands with the queued edition date:

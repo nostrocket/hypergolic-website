@@ -173,6 +173,9 @@ importers:
       astro:
         specifier: 7.4.12
         version: 7.4.12(yaml@2.9.1)
+      ws:
+        specifier: 8.23.0
+        version: 8.23.0
 
 packages:
 
@@ -1438,6 +1441,18 @@ packages:
       vite:
         optional: true
 
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xxhash-wasm@1.1.0:
     resolution: {integrity: sha512-147y/6YNh+tlp6nd/2pWq38i9h6mz/EuQ6njIrmW8D1BS5nCqs0P6DG+m6zTGnNz5I+uhZ0SHxBs9BsPrwcKDA==}
 
@@ -2640,6 +2655,8 @@ snapshots:
   vitefu@1.1.4(vite@8.3.8(yaml@2.9.1)):
     optionalDependencies:
       vite: 8.3.8(yaml@2.9.1)
+
+  ws@8.23.0: {}
 
   xxhash-wasm@1.1.0: {}
 
