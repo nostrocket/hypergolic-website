@@ -59,8 +59,7 @@ node scripts/insights.mjs collect
 The local `.insights-queue/` holds one unsigned JSON snapshot and its publication
 manifest per week, plus the share card (SVG), caption and alt text. Run `node scripts/insights.mjs render-post YYYY-MM-DD`
 to render the card to PNG with Chrome or Chromium. A repeat run
-for the same UTC week reuses the queued snapshot. The first edition is a baseline
-with no new-napplet count. Schedule collection near the end of each UTC week to
+for the same UTC week reuses the queued snapshot. Schedule collection near the end of each UTC week to
 keep the observation times comparable.
 
 Preview the queued editions locally with `INSIGHTS_PREVIEW_DRAFTS=1 pnpm dev`
@@ -91,19 +90,20 @@ letter fallback when an icon is unavailable.
 
 ### Publish an official Exosquare edition
 
-After authorizing public compatibility probes, run these commands with the
-queued edition date:
+Run these commands with the queued edition date:
 
 ```sh
-node scripts/insights.mjs probe-relays YYYY-MM-DD
 node scripts/insights.mjs queue-release YYYY-MM-DD
+node scripts/insights.mjs preview-snapshot YYYY-MM-DD
 node scripts/insights.mjs approve YYYY-MM-DD --relay wss://relay.nip46.com
 node scripts/insights.mjs publish YYYY-MM-DD
 ```
 
-The first command sends a labeled kind probe with a ten-minute expiration from
-a disposable key to each candidate relay. The release queue includes only
-relays that accepted and served their probe. Select the official Exosquare
+The release queue rechecks the previous official edition on its verified
+relays and checks the relay's advertised size limit if the new event is larger.
+For the first edition, `probe-relays YYYY-MM-DD` can establish compatibility
+after authorization. That command sends a labeled, ten-minute probe from a
+disposable key to each candidate relay. Select the official Exosquare
 account in Amber for the approval. The CLI checks the account and the exact
 event before saving the signed release and matching manifest. The separate
 publish command submits that approved event, verifies read-back on a fresh
@@ -119,9 +119,31 @@ the dated page and image are live, save the post copy in
 
 ```sh
 node scripts/insights.mjs queue-post YYYY-MM-DD
+node scripts/insights.mjs preview-post YYYY-MM-DD
 node scripts/insights.mjs approve-post YYYY-MM-DD --relay wss://relay.nip46.com
 ```
 
 Queueing verifies the live page, signed snapshot, and PNG before adding the
 image URL and its media metadata to the note. Amber approval saves the signed
 note locally.
+
+
+### Weekly preparation
+
+`node scripts/insights.mjs prepare-weekly` collects or reuses the current UTC
+week's unsigned draft, renders its share card, and writes the readable review
+and exact event template to the local queue. It skips an already-published
+edition. Schedule this command on Friday and review the generated preview
+before requesting Amber approval. The signing command checks that the event
+ID still matches the preview for the official Exosquare key.
+
+
+Weekly collection fixes one UTC observation cutoff and pages each relay's
+publication heads using an inclusive timestamp cursor. It checks deletions
+by exact event ID and address in batches, and records relay limits in the
+preview. A relay marked complete finished the queries within the configured
+budgets. The sample reflects what those relays made available at the cutoff.
+
+Weekly activity counts observed publication heads whose signed event timestamp
+falls in the edition's Monday-to-Monday UTC interval. Updates count once per
+napplet, and older heads reached through pagination stay in the overall sample.

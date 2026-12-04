@@ -23,15 +23,16 @@ export function createPostPreview(snapshot, backdrop) {
   const url = site + '/insights/' + snapshot.weekStartUtc + '/';
   const rows = capabilityRows(snapshot).slice(0, 4);
   const date = editionLabel(snapshot);
+  const weeklyLabel = snapshot.methodVersion >= 2 ? 'published or updated' : 'new napplets';
   const stats = [
     [snapshot.totals.observed, 'napplets observed'],
-    [snapshot.totals.new ?? 'Baseline', snapshot.totals.new === null ? 'first weekly observation' : 'new napplets'],
+    [snapshot.totals.new ?? 'Baseline', snapshot.totals.new === null ? 'first weekly observation' : weeklyLabel],
   ];
   const coverage = snapshot.coverage.responded + '/' + snapshot.coverage.attempted + ' relays returned data'
     + (snapshot.coverage.status === 'partial' ? ' · partial coverage' : '');
   const title = 'Napplet Insights · ' + date;
   const alt = title + '. ' + snapshot.totals.observed + ' napplets observed. '
-    + (snapshot.totals.new === null ? 'Baseline edition. ' : snapshot.totals.new + ' new napplets. ')
+    + (snapshot.totals.new === null ? 'Baseline edition. ' : snapshot.totals.new + ' ' + weeklyLabel + '. ')
     + coverage + '. ' + rows.map(({ name, count }) => name + ': ' + count).join(', ');
   const hero = backdrop ? `<defs>
   <linearGradient id="hero-dim"><stop stop-color="#090d13" stop-opacity=".83"/><stop offset="100%" stop-color="#090d13" stop-opacity=".12"/></linearGradient>

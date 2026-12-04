@@ -4,13 +4,13 @@ import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash, randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { generateSecretKey, getPublicKey, nip19, SimplePool } from 'nostr-tools';
+import { generateSecretKey, getEventHash, getPublicKey, nip19, SimplePool } from 'nostr-tools';
 import { BunkerSigner, createNostrConnectURI } from 'nostr-tools/nip46';
-import { createStore } from '../src/explorer/model.js';
-import { LIVE_LIMITS, RELAYS, startLive } from '../src/explorer/live.js';
+import { RELAYS } from '../src/explorer/live.js';
+import { collectWeekly } from '../src/insights/collect.js';
 import { createEdition, observationWeek, prototypeKind, publisherKey, verifyApproval } from '../src/insights/snapshot.js';
-import { createPostPreview, shareImagePath } from '../src/insights/post.js';
-import { probeSnapshotRelays, publishSnapshot } from '../src/insights/relay-publication.js';
+import { capabilityRows, createPostPreview, editionLabel, shareImagePath } from '../src/insights/post.js';
+import { probeSnapshotRelays, publishSnapshot, readBackEvent } from '../src/insights/relay-publication.js';
 
 const { positionals: [command, editionDate], values } = parseArgs({
   allowPositionals: true,
@@ -37,46 +37,20 @@ async function within(task, milliseconds) {
   }
 }
 
-function collect() {
-  const store = createStore();
-  return new Promise(resolve => {
-    let stop, last, done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      clearTimeout(deadline);
-      const coverage = last;
-      stop();
-      resolve({ store, coverage, observedAt: new Date().toISOString() });
-    };
-    const deadline = setTimeout(finish, 2 * LIVE_LIMITS.initialSeconds * 1000 + 2000);
-    stop = startLive({
-      onEvent: (event, relay, observedAt) => store.ingest(event, relay, observedAt),
-      onChange(coverage) {
-        last = coverage;
-        if (coverage.relays.every(relay => ['failed', 'limited'].includes(relay.state)
-          || (relay.state === 'live' && (relay.deletions.startsWith('Listening') || relay.limited)))) {
-          queueMicrotask(finish);
-        }
-      },
-    });
-  });
-}
-
 async function queueEdition() {
   await mkdir(queue, { recursive: true, mode: 0o700 });
   const week = observationWeek();
-  const filenames = (await readdir(queue)).filter(name => /^\d{4}-\d\d-\d\d\.json$/.test(name)).sort();
   const file = join(queue, week.weekStartUtc + '.json');
-  if (filenames.includes(week.weekStartUtc + '.json')) {
-    await writePost(file, JSON.parse(await readFile(file, 'utf8')));
+  const existing = await loadJson(file).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (existing) {
+    await writePost(file, existing);
     console.log('Existing draft:', file);
     return;
   }
-  const previous = await Promise.all(filenames.filter(name => name < week.weekStartUtc).map(async name => (
-    JSON.parse(await readFile(join(queue, name), 'utf8'))
-  )));
-  let edition = createEdition({ ...await collect(), week, previous, kind: prototypeKind });
+  let edition = createEdition({ ...await collectWeekly(), week, kind: prototypeKind });
   const scratch = await mkdtemp(join(queue, 'write-'));
   try {
     const candidate = join(scratch, 'edition.json');
@@ -90,7 +64,8 @@ async function queueEdition() {
   }
   await writePost(file, edition);
   console.log('Unsigned draft:', file);
-  console.log(JSON.stringify({ ...edition.snapshot.totals, coverage: edition.snapshot.coverage }, null, 2));
+  const { new: publishedOrUpdated, ...totals } = edition.snapshot.totals;
+  console.log(JSON.stringify({ ...totals, publishedOrUpdated, coverage: edition.snapshot.coverage }, null, 2));
 }
 
 async function writePost(file, edition) {
@@ -103,9 +78,9 @@ async function writePost(file, edition) {
   ]);
 }
 
-function editionFile(suffix = '') {
-  if (!/^\d{4}-\d\d-\d\d$/.test(editionDate ?? '')) throw new Error('Specify an edition date as YYYY-MM-DD.');
-  return join(queue, editionDate + suffix + '.json');
+function editionFile(suffix = '', date = editionDate) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date ?? '')) throw new Error('Specify an edition date as YYYY-MM-DD.');
+  return join(queue, date + suffix + '.json');
 }
 
 async function loadJson(file) {
@@ -127,24 +102,72 @@ async function checkPublicationRelays() {
   }
 }
 
+async function previouslyPublishedRelays(unsigned) {
+  const dates = (await readdir(queue)).flatMap(name => {
+    const match = /^([0-9]{4}-[0-9]{2}-[0-9]{2})\.publication\.json$/.exec(name);
+    return match && match[1] < editionDate ? [match[1]] : [];
+  }).sort().reverse();
+  const wireSize = event => Buffer.byteLength(JSON.stringify(['EVENT', event]));
+  const size = wireSize({ ...unsigned, pubkey: publisherKey, id: '0'.repeat(64), sig: '0'.repeat(128) });
+
+  for (const date of dates) {
+    const [receipt, approval, prior] = await Promise.all([
+      loadJson(editionFile('.publication', date)),
+      loadJson(editionFile('.approved', date)),
+      loadJson(editionFile('.release', date)),
+    ]);
+    const { event } = approval;
+    if (receipt.id !== event.id || event.kind !== unsigned.kind || !verifyApproval(event, prior.unsigned, publisherKey)) continue;
+    const candidates = RELAYS.filter(url => receipt.results.some(row => row.url === url && row.read.status === 'verified'));
+    const verified = await Promise.all(candidates.map(async url => {
+      if (size > wireSize(event) || Buffer.byteLength(unsigned.content) > Buffer.byteLength(event.content)) {
+        try {
+          const response = await fetch(url.replace(/^wss:/, 'https:'), {
+            headers: { Accept: 'application/nostr+json' },
+            signal: AbortSignal.timeout(7000),
+          });
+          if (!response.ok) return false;
+          const { limitation } = await response.json();
+          if (!(limitation?.max_message_length >= size) ||
+              (limitation.max_content_length != null && limitation.max_content_length < Array.from(unsigned.content).length)) return false;
+        } catch {
+          return false;
+        }
+      }
+      return (await readBackEvent(url, event)).status === 'verified';
+    }));
+    const relays = candidates.filter((_, index) => verified[index]);
+    if (relays.length) return { relays, checkedAt: new Date().toISOString(), priorEventId: event.id };
+  }
+  return { relays: [] };
+}
+
 async function queueRelease() {
   const draft = await loadJson(editionFile());
+  if (draft.unsigned.kind !== prototypeKind) throw new Error('Unexpected kind for the queued snapshot.');
   const check = await loadJson(editionFile('.relay-check')).catch(error => {
-    if (error.code === 'ENOENT') throw new Error('Run the relay write and read-back check before queuing publication.');
+    if (error.code === 'ENOENT') return null;
     throw error;
   });
-  const checkedAt = Date.parse(check.checkedAt);
-  if (draft.unsigned.kind !== prototypeKind || check.kind !== prototypeKind ||
-      check.bytes < Buffer.byteLength(draft.unsigned.content) ||
-      !Number.isFinite(checkedAt) || Math.abs(Date.now() - checkedAt) >= 86400000) {
-    throw new Error('Run a fresh relay check for this draft and kind before queuing publication.');
-  }
-  const relays = check.results.filter(row =>
-    RELAYS.includes(row.url) && row.write.status === 'accepted' && row.read?.status === 'verified').map(row => row.url);
-  if (!relays.length) throw new Error('No verified publishing relays.');
-  await writeJson(editionFile('.release'), { ...draft, expectedPubkey: publisherKey, relays, relayCheck: check.checkedAt }, 'wx');
+  const checkedAt = Date.parse(check?.checkedAt);
+  const fresh = check?.kind === prototypeKind &&
+    check.bytes >= Buffer.byteLength(draft.unsigned.content) &&
+    Number.isFinite(checkedAt) && Math.abs(Date.now() - checkedAt) < 86400000;
+  const probeRelays = fresh ? RELAYS.filter(url => check.results.some(row =>
+    row.url === url && row.write.status === 'accepted' && row.read?.status === 'verified')) : [];
+  const verification = probeRelays.length
+    ? { relays: probeRelays, checkedAt: check.checkedAt }
+    : await previouslyPublishedRelays(draft.unsigned);
+  if (!verification.relays.length) throw new Error('No verified publishing relays for this snapshot.');
+  await writeJson(editionFile('.release'), {
+    ...draft,
+    expectedPubkey: publisherKey,
+    relays: verification.relays,
+    relayCheck: verification.checkedAt,
+    ...(verification.priorEventId && { priorRelayEvidence: verification.priorEventId }),
+  }, 'wx');
   console.log('Queued for Exosquare approval:', editionFile('.release'));
-  console.log('Verified publishing relays:', relays.join(', '));
+  console.log('Verified publishing relays:', verification.relays.join(', '));
 }
 
 async function publishRelease() {
@@ -214,6 +237,88 @@ async function queuePost() {
   console.log(unsigned.content);
 }
 
+async function previewOfficial(social, date = editionDate) {
+  const base = editionFile('', date);
+  const suffix = social ? '.post-preview' : '.snapshot-preview';
+  const source = social ? editionFile('.post-queued', date) : base;
+  const { unsigned } = await loadJson(source);
+  const template = { ...unsigned, pubkey: publisherKey };
+  const id = getEventHash(template);
+  const publisher = nip19.npubEncode(publisherKey);
+  const lines = [
+    social ? 'Exosquare Nostr post' : 'Exosquare weekly snapshot',
+    'Edition ' + date,
+    'Publisher ' + publisher,
+    'Expected event ID ' + id,
+    'Kind ' + unsigned.kind,
+    '',
+  ];
+  if (social) {
+    lines.push(unsigned.content);
+  } else {
+    const snapshot = JSON.parse(unsigned.content);
+    const { observed, new: newNapplets, comparable } = snapshot.totals;
+    lines.push(
+      editionLabel(snapshot),
+      'Observed at ' + snapshot.observedAt,
+      observed + ' napplets observed · ' + comparable + ' comparable',
+      newNapplets === null ? 'Baseline edition' : newNapplets + (snapshot.methodVersion >= 2 ? ' published or updated this week' : ' new napplets'),
+      'Relay coverage: ' + snapshot.coverage.status,
+      ...snapshot.coverage.relays.map(({ url, status, issues }) => '  ' + url + ' · ' + status + (issues?.length ? ' · ' + issues.join(', ') : '')),
+      '',
+      'Top capability declarations',
+      ...capabilityRows(snapshot).slice(0, 4).map(({ name, count }) => '  ' + name + ' · ' + count),
+    );
+    const png = base.replace(/\.json$/, '.png');
+    const svg = base.replace(/\.json$/, '.svg');
+    const image = await readFile(png).then(() => png, error => {
+      if (error.code !== 'ENOENT') throw error;
+      return svg;
+    });
+    lines.push('', 'Share image preview ' + image);
+  }
+  lines.push('', 'Exact event template', JSON.stringify(template, null, 2), '');
+
+  const preview = join(queue, date + suffix + '.txt');
+  await writeFile(preview, lines.join('\n'), { mode: 0o600 });
+  await writeJson(editionFile(suffix, date), { eventId: id, template });
+  console.log('Review before signing:', preview);
+  console.log('Exact event:', editionFile(suffix, date));
+}
+
+async function assertReviewed(unsigned, social) {
+  const preview = await loadJson(editionFile(social ? '.post-preview' : '.snapshot-preview')).catch(error => {
+    if (error.code === 'ENOENT') throw new Error('Generate and review the official preview before requesting a signature.');
+    throw error;
+  });
+  if (preview.eventId !== getEventHash({ ...unsigned, pubkey: publisherKey })) {
+    throw new Error('The queued event changed after preview. Generate and review a fresh preview.');
+  }
+}
+
+async function prepareWeekly() {
+  const date = observationWeek().weekStartUtc;
+  const published = await loadJson(editionFile('.publication', date)).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (published?.results.some(row => row.read.status === 'verified')) {
+    console.log('Edition ' + date + ' is already published. No new draft was queued.');
+    return;
+  }
+  await queueEdition();
+  await previewOfficial(false, date);
+  try {
+    await renderPost(date);
+  } catch (error) {
+    console.error(error.message);
+    console.error('The unsigned draft, exact event preview and SVG are ready. PNG rendering can be retried.');
+    process.exitCode = 1;
+    return;
+  }
+  await previewOfficial(false, date);
+}
+
 async function signEdition({ production = false, social = false } = {}) {
   if (!values.relay || new URL(values.relay).protocol !== 'wss:') throw new Error('Specify a secure signing relay.');
   const expected = values['test-npub'];
@@ -227,6 +332,7 @@ async function signEdition({ production = false, social = false } = {}) {
     throw new Error('The queued release does not match the configured official publisher and kind.');
   }
   const unsigned = edition.unsigned;
+  if (production) await assertReviewed(unsigned, social);
   const label = social ? 'Nostr post' : 'snapshot';
   const key = generateSecretKey();
   const uri = createNostrConnectURI({
@@ -285,11 +391,11 @@ async function signEdition({ production = false, social = false } = {}) {
   process.exit(0);
 }
 
-async function renderPost() {
-  if (!/^\d{4}-\d\d-\d\d$/.test(editionDate ?? '')) throw new Error('Usage: insights.mjs render-post YYYY-MM-DD [--chrome /path/to/chrome]');
-  const input = join(queue, editionDate + '.svg');
+async function renderPost(date = editionDate) {
+  const base = editionFile('', date);
+  const input = base.replace(/\.json$/, '.svg');
   await readFile(input);
-  const output = join(queue, editionDate + '.png');
+  const output = base.replace(/\.json$/, '.png');
   const profile = await mkdtemp(join(queue, 'render-'));
   const chrome = values.chrome ?? (process.platform === 'darwin'
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'chromium');
@@ -310,6 +416,9 @@ async function renderPost() {
 
 try {
   if (command === 'collect') await queueEdition();
+  else if (command === 'prepare-weekly') await prepareWeekly();
+  else if (command === 'preview-snapshot') await previewOfficial(false);
+  else if (command === 'preview-post') await previewOfficial(true);
   else if (command === 'test-sign') await signEdition();
   else if (command === 'probe-relays') await checkPublicationRelays();
   else if (command === 'queue-release') await queueRelease();
@@ -318,7 +427,7 @@ try {
   else if (command === 'approve-post') await signEdition({ production: true, social: true });
   else if (command === 'publish') await publishRelease();
   else if (command === 'render-post') await renderPost();
-  else throw new Error('Commands: collect, render-post, test-sign, probe-relays, queue-release, approve, publish, queue-post, approve-post');
+  else throw new Error('Commands: collect, prepare-weekly, preview-snapshot, preview-post, render-post, test-sign, probe-relays, queue-release, approve, publish, queue-post, approve-post');
 } catch (error) {
   console.error(error.message);
   process.exit(1);

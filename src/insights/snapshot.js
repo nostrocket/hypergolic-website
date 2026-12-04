@@ -19,12 +19,12 @@ export function observationWeek(now = new Date()) {
   };
 }
 
-export function createEdition({ store, coverage, observedAt, week, previous, kind }) {
+export function createEdition({ store, coverage, observedAt, week, kind }) {
   const records = store.snapshot(Date.parse(observedAt) / 1000);
   const heads = records.heads.filter(({ status }) => !['deleted', 'expired', 'schema-invalid'].includes(status));
   const comparable = heads.filter(({ status }) => status === 'eligible');
-  const hasBaseline = previous.some(edition => edition.snapshot.coverage.status !== 'failed');
-  const seen = new Set(previous.flatMap(edition => edition.manifest.napplets.map(record => record.coordinate)));
+  const weekStart = Date.parse(week.weekStartUtc + 'T00:00:00Z') / 1000;
+  const weekEnd = Date.parse(week.weekEndExclusiveUtc + 'T00:00:00Z') / 1000;
 
   const napplets = heads.map(record => {
     const icons = record.event.tags.filter(([tag]) => tag === 'icon');
@@ -38,31 +38,29 @@ export function createEdition({ store, coverage, observedAt, week, previous, kin
       status: record.status,
       description: record.schema === 'current' ? record.event.content : '',
       icon,
-      firstSeen: hasBaseline && !seen.has(record.key),
+      publishedAt: record.event.created_at,
+      publishedThisWeek: record.event.created_at >= weekStart && record.event.created_at < weekEnd,
     };
   }).sort((a, b) => a.title.localeCompare(b.title, 'en') || a.coordinate.localeCompare(b.coordinate, 'en'));
   const manifest = { weekStartUtc: week.weekStartUtc, napplets };
   const manifestJson = JSON.stringify(manifest);
 
-  const relays = coverage.relays.map(relay => ({
-    url: relay.url,
-    status: !relay.eose.length ? 'failed'
-      : relay.state === 'live' && !relay.limited && !records.limited && relay.deletions === 'Listening for targeted deletions'
-        ? 'complete' : 'limited',
-  }));
+  const relays = coverage.relays.map(relay => records.limited && relay.status === 'complete'
+    ? { ...relay, status: 'limited', issues: [...(relay.issues ?? []), 'Shared event store was limited'] }
+    : relay);
   const attempted = relays.length;
   const responded = relays.filter(relay => relay.status !== 'failed').length;
   const status = responded === 0 ? 'failed' : relays.every(relay => relay.status === 'complete') ? 'complete' : 'partial';
   if (status === 'failed') throw new Error('No relay returned a complete response for any publication kind. Existing drafts were preserved.');
   const snapshot = {
     schemaVersion: 1,
-    methodVersion: 1,
+    methodVersion: 2,
     ...week,
     observedAt,
     coverage: { status, attempted, responded, relays },
     totals: {
       observed: napplets.length,
-      new: hasBaseline ? napplets.filter(record => record.firstSeen).length : null,
+      new: napplets.filter(record => record.publishedThisWeek).length,
       comparable: comparable.length,
       withNoDeclarations: comparable.filter(record => !record.required.length && !record.optional.length).length,
     },

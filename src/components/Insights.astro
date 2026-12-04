@@ -10,7 +10,11 @@ const index = editions.indexOf(edition);
 const previous = editions[index - 1];
 const next = editions[index + 1];
 const route = (entry: { snapshot: { weekStartUtc: string } }) => `/insights/${entry.snapshot.weekStartUtc}/`;
-const newNapplets = edition?.manifest.napplets.filter((item) => item.firstSeen) ?? [];
+const usesEventDates = snapshot?.methodVersion >= 2;
+const weeklyLabel = usesEventDates ? 'Published or updated' : 'New napplets';
+const weeklyNapplets = edition?.manifest.napplets.filter(item =>
+  usesEventDates ? item.publishedThisWeek : item.firstSeen
+) ?? [];
 const rows = snapshot ? capabilityRows(snapshot) : [];
 const history = editions.slice(-12);
 const domains = [...new Set(history.flatMap(entry => Object.keys(entry.snapshot.capabilities)))].sort();
@@ -19,13 +23,16 @@ const chart = (value) => history.map(({ snapshot: week }) => ({
   partial: week.coverage.status === 'partial',
   value: value(week),
 }));
+const weeklyActivity = chart(week =>
+  (week.methodVersion >= 2) === usesEventDates ? week.totals.new : null
+);
 const count = (week, domain) => {
   if (!week.totals.comparable) return null;
   const row = week.capabilities[domain];
   return row ? row.requiredOnly + row.optionalOnly + row.both : 0;
 };
 const shades = ['#ffb964', '#b97849', '#795343', '#424d62', '#20344a'];
-const cardData = newNapplets.map(item => ({
+const cardData = weeklyNapplets.map(item => ({
   ...item,
   href: `/explorer/?view=publications&publication=${encodeURIComponent(item.coordinate)}`,
 }));
@@ -47,10 +54,10 @@ const cardData = newNapplets.map(item => ({
         </nav>
       </div>
       {edition.draft && <p class="notice">Unsigned draft preview</p>}
-      <p class="muted">Observed {new Date(snapshot.observedAt).toLocaleDateString('en', { timeZone: 'UTC', dateStyle: 'medium' })} UTC. New napplets are first seen by Explorer. {snapshot.coverage.status === 'partial' && 'Relay coverage was partial this week.'}</p>
+      <p class="muted">Observed {new Date(snapshot.observedAt).toLocaleDateString('en', { timeZone: 'UTC', dateStyle: 'medium' })} UTC. {usesEventDates ? 'Weekly activity uses the latest signed publication date for each observed napplet.' : 'New napplets are first seen by Explorer.'} {snapshot.coverage.status === 'partial' && 'Relay coverage was partial this week.'}</p>
       <dl class="edition-totals">
         <div><dt>Napplets observed</dt><dd>{snapshot.totals.observed}</dd></div>
-        <div><dt>{cardData.length ? <a href="#new-napplets">New napplets</a> : 'New napplets'}</dt><dd>{snapshot.totals.new ?? '—'}</dd></div>
+        <div><dt>{cardData.length ? <a href="#new-napplets">{weeklyLabel}</a> : weeklyLabel}</dt><dd>{snapshot.totals.new ?? '—'}</dd></div>
         <div><dt>Relays returned data</dt><dd>{snapshot.coverage.responded}/{snapshot.coverage.attempted}</dd></div>
       </dl>
       <h3>Capabilities declared</h3>
@@ -80,8 +87,8 @@ const cardData = newNapplets.map(item => ({
       <div class="trend-grid">
         <div class="growth-trends">
           <InsightChart heading="Napplet growth" entries={chart(week => week.totals.observed)} />
-          {history.some(entry => entry.snapshot.totals.new !== null) &&
-            <InsightChart heading="New napplets" entries={chart(week => week.totals.new)} />}
+          {weeklyActivity.some(entry => entry.value !== null) &&
+            <InsightChart heading={weeklyLabel} entries={weeklyActivity} />}
         </div>
         {domains.length > 0 && <div class="capability-trends">
           {domains.map((domain, index) => <div data-capability={domain} hidden={index !== 0}>
@@ -95,7 +102,7 @@ const cardData = newNapplets.map(item => ({
       <p class="muted">Open dots and dotted lines indicate partial relay coverage.</p>
     </section>
     <section id="new-napplets" aria-labelledby="new-title">
-      <h2 id="new-title">New Napplets</h2>
+      <h2 id="new-title">{usesEventDates ? 'Published or Updated This Week' : 'New Napplets'}</h2>
       {cardData.length ? <>
         <ul class="napplet-cards">
           {cardData.slice(0, 3).map(item => <li><a href={item.href}>
@@ -109,7 +116,7 @@ const cardData = newNapplets.map(item => ({
             <span><strong>{item.title}</strong>{item.description && <small>{item.description.slice(0, 140)}</small>}</span>
           </a></li>)}</ul>
         </details>}
-      </> : <p class="muted">{snapshot.totals.new === null ? 'New napplet counts start with the next comparable observation.' : 'No new napplets observed this week.'}</p>}
+      </> : <p class="muted">{snapshot.totals.new === null ? 'This edition did not record a weekly activity count.' : (usesEventDates ? 'No observed publication dates fell in this edition’s week.' : 'No new napplets observed this week.')}</p>}
     </section>
     <section aria-labelledby="archive-title">
       <h2 id="archive-title">Edition archive</h2>
