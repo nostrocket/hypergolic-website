@@ -10,13 +10,13 @@ const unixTime = n => Number.isSafeInteger(n) && n >= 0;
 const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const tagsOf = (event, name) => event.tags.filter(tag => tag[0] === name);
 
-function inspectEvent(input) {
+function inspectEvent(input, maxEventBytes) {
   if (!input || !allowedKinds.has(input.kind) || !unixTime(input.created_at) ||
       typeof input.id !== 'string' || !hex64.test(input.id) ||
       typeof input.pubkey !== 'string' || !hex64.test(input.pubkey) ||
       typeof input.sig !== 'string' || !hex128.test(input.sig) ||
       typeof input.content !== 'string' || !Array.isArray(input.tags)) return 'rejected';
-  if (input.tags.length > LIMITS.tags || input.content.length > LIMITS.eventBytes) return 'oversized';
+  if (input.tags.length > LIMITS.tags || input.content.length > maxEventBytes) return 'oversized';
   let chars = input.content.length;
   for (const tag of input.tags) {
     if (!Array.isArray(tag)) return 'rejected';
@@ -24,14 +24,14 @@ function inspectEvent(input) {
     for (const value of tag) {
       if (typeof value !== 'string') return 'rejected';
       chars += value.length;
-      if (chars > LIMITS.eventBytes) return 'oversized';
+      if (chars > maxEventBytes) return 'oversized';
     }
   }
   // Project only signed fields and detach tags from the caller and any verification cache.
   const { id, pubkey, sig, kind, created_at, content } = input;
   const event = { id, pubkey, sig, kind, created_at, content, tags: input.tags.map(t => [...t]) };
   const bytes = encode.encode(JSON.stringify(event)).length;
-  if (bytes > LIMITS.eventBytes) return 'oversized';
+  if (bytes > maxEventBytes) return 'oversized';
   if (!verifyEvent(event)) return 'rejected';
   for (const tag of event.tags) Object.freeze(tag);
   Object.freeze(event.tags);
@@ -96,12 +96,12 @@ function materialize(entry, deleted, now) {
     artifactHash: schema === 'current' ? tagsOf(event, 'x')[0][1] : null };
 }
 
-export function createStore() {
+export function createStore({ maxEvents = LIMITS.events, maxBytes = LIMITS.bytes, maxEventBytes = LIMITS.eventBytes } = {}) {
   const events = new Map();
   let retainedBytes = 0, rejected = 0, limited = false;
 
   function ingest(input, relay, observedAt = Math.floor(Date.now() / 1000)) {
-    const checked = inspectEvent(input);
+    const checked = inspectEvent(input, maxEventBytes);
     if (checked === 'rejected' || !unixTime(observedAt) || typeof relay !== 'string' || relay.length > 255) {
       rejected++;
       return 'rejected';
@@ -114,7 +114,7 @@ export function createStore() {
       stored.observedAt = Math.min(stored.observedAt, observedAt);
       return 'duplicate';
     }
-    if (events.size >= LIMITS.events || retainedBytes + bytes > LIMITS.bytes) { limited = true; return 'limited'; }
+    if (events.size >= maxEvents || retainedBytes + bytes > maxBytes) { limited = true; return 'limited'; }
     const [schema, reason] = event.kind === 5 ? ['deletion', ''] : classify(event);
     events.set(event.id, { event, schema, reason, observedAt, relays: new Set([relay]) });
     retainedBytes += bytes;
