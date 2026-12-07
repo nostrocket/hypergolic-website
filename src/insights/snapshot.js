@@ -1,12 +1,8 @@
 import { createHash } from 'node:crypto';
 import { aggregate } from '../explorer/model.js';
 import { getEventHash, verifyEvent } from 'nostr-tools/pure';
-import { decode } from 'nostr-tools/nip19';
-
-export const publisher = 'npub1r6rs2v9s3lsw6ta6y6gst4f3ad903s208gwkmw4zs0nsd0cpe5ysmu8ac4';
-export const publisherKey = decode(publisher).data;
-export const prototypeKind = 7801;
-export const seriesTag = 'hypergolic-napplet-insights';
+import { cardFields, cardLimit, contentLimit, coverageStatus, inWeek, publisher, seriesTag, validCoordinate, validSnapshot } from './contract.js';
+export { publisher, publisherKey, prototypeKind, seriesTag } from './contract.js';
 
 const day = 86400000;
 
@@ -50,14 +46,14 @@ export function createEdition({ store, coverage, observedAt, week, kind }) {
     : relay);
   const attempted = relays.length;
   const responded = relays.filter(relay => relay.status !== 'failed').length;
-  const status = responded === 0 ? 'failed' : relays.every(relay => relay.status === 'complete') ? 'complete' : 'partial';
+  const status = coverageStatus(relays, coverage.known);
   if (status === 'failed') throw new Error('No relay returned a complete response for any publication kind. Existing drafts were preserved.');
-  const snapshot = {
-    schemaVersion: 1,
+  const snapshot = cardSnapshot({
+    schemaVersion: 2,
     methodVersion: 2,
     ...week,
     observedAt,
-    coverage: { status, attempted, responded, relays },
+    coverage: { ...coverage, status, attempted, responded, relays },
     totals: {
       observed: napplets.length,
       new: napplets.filter(record => record.publishedThisWeek).length,
@@ -69,7 +65,7 @@ export function createEdition({ store, coverage, observedAt, week, kind }) {
     ])),
     manifestSha256: createHash('sha256').update(manifestJson).digest('hex'),
     supersedes: null,
-  };
+  }, manifest);
 
   return {
     publisher,
@@ -78,10 +74,34 @@ export function createEdition({ store, coverage, observedAt, week, kind }) {
     unsigned: {
       kind,
       created_at: Math.floor(Date.parse(observedAt) / 1000),
-      tags: [['t', seriesTag]],
+      tags: [['t', seriesTag], ['d', week.weekStartUtc]],
       content: JSON.stringify(snapshot),
     },
   };
+}
+
+export function cardSnapshot(snapshot, manifest) {
+  if (manifest.weekStartUtc !== snapshot.weekStartUtc ||
+      createHash('sha256').update(JSON.stringify(manifest)).digest('hex') !== snapshot.manifestSha256) {
+    throw new Error('Inline cards require the digest-matched weekly manifest.');
+  }
+  if (snapshot.methodVersion !== 2) throw new Error('Inline cards require UTC publication dates.');
+  const result = { ...snapshot, schemaVersion: 2, weeklyCards: [] };
+  for (const row of manifest.napplets) {
+    if (!inWeek(row.publishedAt, snapshot.weekStartUtc) || !validCoordinate(row.coordinate)) continue;
+    const card = cardFields({ ...row,
+      title: (row.title.trim() || row.coordinate).slice(0, 160).toWellFormed(),
+      description: (row.description ?? '').slice(0, 140).toWellFormed(),
+    });
+    result.weeklyCards.push(card);
+    if (new TextEncoder().encode(JSON.stringify(result)).length > contentLimit) {
+      result.weeklyCards.pop();
+      break;
+    }
+    if (result.weeklyCards.length === cardLimit) break;
+  }
+  if (!validSnapshot(result)) throw new Error('Invalid weekly snapshot or inline cards.');
+  return result;
 }
 
 export function verifyApproval(event, unsigned, expectedPubkey) {

@@ -36,8 +36,12 @@ test('queues a UTC edition, counts publication coordinates across relays, and bi
   });
   assert.equal(next.snapshot.totals.new, 0);
   assert.equal(next.manifest.napplets[0].publishedThisWeek, false);
+  assert.equal(draft.snapshot.schemaVersion, 2);
+  assert.deepEqual(draft.unsigned.tags, [['t', 'hypergolic-napplet-insights'], ['d', week.weekStartUtc]]);
+  assert.deepEqual(JSON.parse(draft.unsigned.content), draft.snapshot);
+  assert.equal(draft.snapshot.weeklyCards[0].title, 'Relay Scout');
   const post = createPostPreview(draft.snapshot);
-  assert.match(post.text, /https:\/\/hypergolic\.sh\/insights\/2026-11-23\//);
+  assert.match(post.text, /https:\/\/hypergolic\.sh\/insights\/\?week=2026-11-23/);
   assert.match(post.image, /partial coverage/);
 });
 
@@ -104,7 +108,7 @@ test('weekly pagination preserves ties at the inclusive cursor and continues pas
   assert.deepEqual([...saved], ['a', 'b', 'c', 'd']);
   assert.deepEqual(requested, [[undefined, 13], [undefined, 10], [10, 10], [undefined, 9],
     [undefined, 7], [7, 7], [undefined, 6]]);
-  assert.equal(issues.size, 0);
+  assert.match([...issues].join(), /Possible truncation/);
 });
 
 test('weekly pagination records a capped same-second gap and retains older data', async () => {
@@ -117,7 +121,7 @@ test('weekly pagination records a capped same-second gap and retains older data'
   };
   assert.equal(await paginate(query, { kinds: [5] }, 15, event => saved.add(event.id), issues), true);
   assert.deepEqual([...saved], ['newer', 'tied', 'older']);
-  assert.ok(issues.has('Same-second pagination boundary remained saturated'));
+  assert.match([...issues].join(), /Possible truncation/);
 });
 
 test('weekly activity uses the latest signed timestamp and an exclusive UTC week end', () => {
@@ -147,4 +151,60 @@ test('weekly activity uses the latest signed timestamp and an exclusive UTC week
     edition.manifest.napplets.filter(row => row.publishedThisWeek).map(row => [row.title, row.publishedAt]),
     [['updated', start]],
   );
+});
+
+test('silent low relay cap at a shared second flags partial history and keeps older records', async () => {
+  const { paginate } = await import('../src/insights/collect.js');
+  const events = Array.from({ length: 14 }, (_, id) => ({ id, created_at: id < 13 ? 10 : 5 }));
+  const found = new Set(), issues = new Set();
+  await paginate(async f => ({ ok: true, events: events.filter(e => e.created_at <= f.until &&
+    e.created_at >= (f.since ?? 0)).slice(0, 10) }), { kinds: [35129] }, 15, e => found.add(e.id), issues);
+  assert.equal(found.size, 11);
+  assert.ok(found.has(13));
+  assert.match([...issues].join(), /Possible truncation/);
+});
+
+test('weekly collector recovers missing signed IDs, then applies deletions before preparing cards', async t => {
+  const { collectWeekly } = await import('../src/insights/collect.js');
+  const key = generateSecretKey(), now = Math.floor(Date.now() / 1000);
+  const make = title => finalizeEvent({ kind: 35129, created_at: now, content: title,
+    tags: [['d', title], ['title', title], ['x', 'a'.repeat(64)]] }, key);
+  const [broad, missing, removed] = ['Broad', 'Recovered', 'Deleted'].map(make);
+  const deletion = finalizeEvent({ kind: 5, created_at: now, tags: [['e', removed.id]], content: '' }, key);
+  const unavailable = 'c'.repeat(64);
+  const known = new Set([broad.id, missing.id, removed.id, unavailable]);
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket');
+  t.after(() => Object.defineProperty(globalThis, 'WebSocket', before));
+  const exactRequests = [];
+  Object.defineProperty(globalThis, 'WebSocket', { configurable: true, value: class {
+    static OPEN = 1;
+    constructor() { this.readyState = 1; queueMicrotask(() => this.onopen()); }
+    close() {}
+    send(packet) {
+      const [type, id, f] = JSON.parse(packet);
+      if (type === 'CLOSE') return;
+      assert.equal(type, 'REQ');
+      let events = [], hints = ['finish'];
+      if (f.ids) {
+        exactRequests.push(f.ids);
+        // A silent one-event cap on exact-ID batches requires another request.
+        events = [missing, removed].filter(e => f.ids.includes(e.id)).slice(0, 1);
+        hints = [];
+      } else if (f.kinds.includes(35129)) events = [broad];
+      else if (f['#e']?.includes(removed.id)) events = [deletion];
+      queueMicrotask(() => {
+        for (const event of events) this.onmessage({ data: JSON.stringify(['EVENT', id, event]) });
+        this.onmessage({ data: JSON.stringify(['EOSE', id, hints]) });
+      });
+    }
+  } });
+  const obs = await collectWeekly(known);
+  assert.deepEqual(obs.coverage.known, { total: 4, queried: 3, recovered: 2, unresolved: 1 });
+  assert.deepEqual(obs.unresolved, [unavailable]);
+  assert.ok(exactRequests.every(ids => !ids.includes(broad.id)));
+  assert.deepEqual(obs.sourceEventIds, [broad.id, missing.id, removed.id].sort());
+  const draft = createEdition({ ...obs, week: observationWeek(new Date(obs.observedAt)), kind: prototypeKind });
+  assert.deepEqual(draft.snapshot.weeklyCards.map(c => c.title), ['Broad', 'Recovered']);
+  assert.deepEqual(draft.snapshot.coverage.known, obs.coverage.known);
+  assert.equal(draft.snapshot.coverage.status, 'partial');
 });
