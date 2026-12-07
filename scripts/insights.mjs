@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, rm, mkdir, link, readFile, readdir, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, rm, mkdir, link, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash, randomBytes } from 'node:crypto';
@@ -324,11 +324,14 @@ async function previewOfficial(social, date = editionDate) {
     }
     const png = base.replace(/\.json$/, '.png');
     const svg = base.replace(/\.json$/, '.svg');
-    const image = await readFile(png).then(() => png, error => {
-      if (error.code !== 'ENOENT') throw error;
-      return svg;
-    });
-    lines.push('', 'Share image preview ' + image);
+    for (const image of [png, svg]) {
+      try { await access(image); } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        continue;
+      }
+      lines.push('', 'Share image preview ' + image);
+      break;
+    }
   }
   lines.push('', 'Exact event template', JSON.stringify(template, null, 2), '');
 
