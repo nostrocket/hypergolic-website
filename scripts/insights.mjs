@@ -7,12 +7,15 @@ import { parseArgs } from 'node:util';
 import { generateSecretKey, getEventHash, getPublicKey, nip19, SimplePool } from 'nostr-tools';
 import { BunkerSigner, createNostrConnectURI } from 'nostr-tools/nip46';
 import { RELAYS } from '../src/explorer/live.js';
+import { knownPublicationIds } from '../src/insights/known.js';
+import { discover } from '../src/insights/discovery.js';
+import { readSnapshot, selectEditions } from '../src/insights/contract.js';
 import { collectWeekly } from '../src/insights/collect.js';
 import { createEdition, observationWeek, prototypeKind, publisherKey, verifyApproval } from '../src/insights/snapshot.js';
-import { capabilityRows, createPostPreview, editionLabel, shareImagePath } from '../src/insights/post.js';
+import { capabilityRows, createPostPreview, editionLabel, publicEditionUrl, shareImagePath } from '../src/insights/post.js';
 import { probeSnapshotRelays, publishSnapshot, readBackEvent } from '../src/insights/relay-publication.js';
 
-const { positionals: [command, editionDate], values } = parseArgs({
+const { positionals: [command, editionDate, ...additionalDates], values } = parseArgs({
   allowPositionals: true,
   options: {
     queue: { type: 'string', default: '.insights-queue' },
@@ -50,7 +53,11 @@ async function queueEdition() {
     console.log('Existing draft:', file);
     return;
   }
-  let edition = createEdition({ ...await collectWeekly(), week, kind: prototypeKind });
+  const archive = fileURLToPath(new URL('../data/insights/', import.meta.url));
+  const known = await knownPublicationIds(archive, queue, week.weekStartUtc);
+  const observation = await collectWeekly(known);
+  let edition = { ...createEdition({ ...observation, week, kind: prototypeKind }),
+    sourceEventIds: observation.sourceEventIds, unresolvedEventIds: observation.unresolved };
   const scratch = await mkdtemp(join(queue, 'write-'));
   try {
     const candidate = join(scratch, 'edition.json');
@@ -102,10 +109,10 @@ async function checkPublicationRelays() {
   }
 }
 
-async function previouslyPublishedRelays(unsigned) {
+async function previouslyPublishedRelays(unsigned, targetDate) {
   const dates = (await readdir(queue)).flatMap(name => {
     const match = /^([0-9]{4}-[0-9]{2}-[0-9]{2})\.publication\.json$/.exec(name);
-    return match && match[1] < editionDate ? [match[1]] : [];
+    return match && match[1] !== targetDate ? [match[1]] : [];
   }).sort().reverse();
   const wireSize = event => Buffer.byteLength(JSON.stringify(['EVENT', event]));
   const size = wireSize({ ...unsigned, pubkey: publisherKey, id: '0'.repeat(64), sig: '0'.repeat(128) });
@@ -142,10 +149,23 @@ async function previouslyPublishedRelays(unsigned) {
   return { relays: [] };
 }
 
-async function queueRelease() {
-  const draft = await loadJson(editionFile());
+async function queueRelease(date = editionDate) {
+  const draft = await loadJson(editionFile('', date));
+  const releaseFile = editionFile('.release', date);
+  const queued = await loadJson(releaseFile).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
+  if (queued) {
+    if (queued.expectedPubkey !== publisherKey ||
+        getEventHash({ ...queued.unsigned, pubkey: publisherKey }) !== getEventHash({ ...draft.unsigned, pubkey: publisherKey })) {
+      throw new Error('The existing release has a different event ID. Review the saved release before continuing.');
+    }
+    console.log('Already queued for Exosquare approval:', releaseFile);
+    return;
+  }
   if (draft.unsigned.kind !== prototypeKind) throw new Error('Unexpected kind for the queued snapshot.');
-  const check = await loadJson(editionFile('.relay-check')).catch(error => {
+  const check = await loadJson(editionFile('.relay-check', date)).catch(error => {
     if (error.code === 'ENOENT') return null;
     throw error;
   });
@@ -157,17 +177,28 @@ async function queueRelease() {
     row.url === url && row.write.status === 'accepted' && row.read?.status === 'verified')) : [];
   const verification = probeRelays.length
     ? { relays: probeRelays, checkedAt: check.checkedAt }
-    : await previouslyPublishedRelays(draft.unsigned);
+    : await previouslyPublishedRelays(draft.unsigned, date);
   if (!verification.relays.length) throw new Error('No verified publishing relays for this snapshot.');
-  await writeJson(editionFile('.release'), {
+  await writeJson(releaseFile, {
     ...draft,
     expectedPubkey: publisherKey,
     relays: verification.relays,
     relayCheck: verification.checkedAt,
     ...(verification.priorEventId && { priorRelayEvidence: verification.priorEventId }),
   }, 'wx');
-  console.log('Queued for Exosquare approval:', editionFile('.release'));
+  console.log('Queued for Exosquare approval:', releaseFile);
   console.log('Verified publishing relays:', verification.relays.join(', '));
+}
+
+async function confirmDiscoverable(event) {
+  const entry = readSnapshot(event);
+  if (!entry) throw new Error('Invalid official snapshot.');
+  const week = entry.snapshot.weekStartUtc;
+  const { editions } = await discover({ week });
+  const winner = selectEditions(editions).find(e => e.snapshot.weekStartUtc === week);
+  if (winner?.event.id !== event.id) throw new Error('The reader has not selected the approved event for ' + week +
+    '. Review the publication receipt and the edition history before retrying.');
+  return publicEditionUrl(entry.snapshot);
 }
 
 async function publishRelease() {
@@ -186,6 +217,7 @@ async function publishRelease() {
     throw new Error('Some relays could not serve the snapshot. See the publication receipt before retrying.');
   }
   console.log('Verified the Exosquare snapshot on every queued publishing relay.');
+  if (JSON.parse(event.content).schemaVersion === 2) console.log('Discoverable edition:', await confirmDiscoverable(event));
 }
 
 async function queuePost() {
@@ -195,6 +227,17 @@ async function queuePost() {
   if (!verifyApproval(approved.event, release.unsigned, publisherKey) ||
       receipt.id !== approved.event.id || !receipt.results.some(row => row.read.status === 'verified')) {
     throw new Error('The official edition must be signed and verified on a relay before queuing the post.');
+  }
+
+  const snapshot = JSON.parse(approved.event.content);
+  if (snapshot.schemaVersion === 2) {
+    const url = await confirmDiscoverable(approved.event);
+    const draft = await readFile(editionFile('', editionDate).replace(/\.json$/, '.nostr-post.txt'), 'utf8');
+    if (!draft.trim().endsWith(url)) throw new Error('The announcement must end with ' + url);
+    const unsigned = { kind: 1, created_at: Math.floor(Date.now() / 1000), content: draft.trim(), tags: [] };
+    await writeJson(editionFile('.post-queued'), { expectedPubkey: publisherKey, unsigned }, 'wx');
+    console.log('Queued Exosquare Nostr post:', editionFile('.post-queued'));
+    return;
   }
 
   const base = 'https://hypergolic.sh';
@@ -269,6 +312,16 @@ async function previewOfficial(social, date = editionDate) {
       'Top capability declarations',
       ...capabilityRows(snapshot).slice(0, 4).map(({ name, count }) => '  ' + name + ' · ' + count),
     );
+    if (snapshot.schemaVersion === 2) {
+      const k = snapshot.coverage.known;
+      if (k) lines.push('', 'Checked ' + k.total + ' known publication IDs. Broad queries missed ' + k.queried +
+        '. Exact lookups: ' + k.recovered + ' recovered, ' + k.unresolved + ' unresolved.');
+      if (k?.queried) lines.push('Broad relay results had gaps. Unknown publication IDs may also be missing.');
+      if (snapshot.reconstruction) lines.push('Historical cutoff ' + snapshot.reconstruction.asOfUtc,
+        'Reconstructed from surviving records retrieved ' + snapshot.reconstruction.retrievedAtUtc + '. Historical coverage is unknown.');
+      lines.push('Weekly cards: ' + snapshot.weeklyCards.length + ' of ' + newNapplets,
+        ...snapshot.weeklyCards.map(card => '  ' + card.title), 'Edition link: ' + publicEditionUrl(snapshot));
+    }
     const png = base.replace(/\.json$/, '.png');
     const svg = base.replace(/\.json$/, '.svg');
     const image = await readFile(png).then(() => png, error => {
@@ -286,8 +339,8 @@ async function previewOfficial(social, date = editionDate) {
   console.log('Exact event:', editionFile(suffix, date));
 }
 
-async function assertReviewed(unsigned, social) {
-  const preview = await loadJson(editionFile(social ? '.post-preview' : '.snapshot-preview')).catch(error => {
+async function assertReviewed(unsigned, social, date) {
+  const preview = await loadJson(editionFile(social ? '.post-preview' : '.snapshot-preview', date)).catch(error => {
     if (error.code === 'ENOENT') throw new Error('Generate and review the official preview before requesting a signature.');
     throw error;
   });
@@ -307,7 +360,12 @@ async function prepareWeekly() {
     return;
   }
   await queueEdition();
+  const draft = await loadJson(editionFile('', date));
+  if (draft.snapshot.schemaVersion !== 2 || !draft.snapshot.coverage.known) {
+    throw new Error('Existing draft predates v2 collection. The saved draft and any approval are preserved for review.');
+  }
   await previewOfficial(false, date);
+  await queueRelease(date);
   try {
     await renderPost(date);
   } catch (error) {
@@ -327,12 +385,27 @@ async function signEdition({ production = false, social = false } = {}) {
   if (!production && account && (account.type !== 'npub' || account.data === publisherKey)) {
     throw new Error('Use a throwaway npub for test-sign.');
   }
-  const edition = await loadJson(editionFile(social ? '.post-queued' : production ? '.release' : ''));
-  if (production && (edition.expectedPubkey !== publisherKey || edition.unsigned.kind !== (social ? 1 : prototypeKind))) {
-    throw new Error('The queued release does not match the configured official publisher and kind.');
+  const pending = [];
+  for (const date of new Set([editionDate, ...additionalDates])) {
+    const edition = await loadJson(editionFile(social ? '.post-queued' : production ? '.release' : '', date));
+    if (production) {
+      if (edition.expectedPubkey !== publisherKey || edition.unsigned.kind !== (social ? 1 : prototypeKind)) {
+        throw new Error('The queued release does not match the configured official publisher and kind.');
+      }
+      await assertReviewed(edition.unsigned, social, date);
+      const existing = await loadJson(editionFile(social ? '.post-approved' : '.approved', date)).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      });
+      if (existing) {
+        if (!verifyApproval(existing.event, edition.unsigned, publisherKey)) throw new Error('Approval mismatch for ' + date);
+        console.log('Existing verified signature for', date);
+        continue;
+      }
+    }
+    pending.push({ date, edition });
   }
-  const unsigned = edition.unsigned;
-  if (production) await assertReviewed(unsigned, social);
+  if (!pending.length) return;
   const label = social ? 'Nostr post' : 'snapshot';
   const key = generateSecretKey();
   const uri = createNostrConnectURI({
@@ -369,17 +442,18 @@ async function signEdition({ production = false, social = false } = {}) {
       : signerKey === account.data);
     if (production ? signerKey !== publisherKey : !matchesTest) throw new Error('Amber selected a different account.');
     console.log((production ? 'Official Exosquare' : 'Throwaway') + ' account matched. Review and approve the ' + label + ' in Amber.');
-    const signed = await within(signer.signEvent(unsigned), 180000);
-    if (!verifyApproval(signed, unsigned, signerKey)) throw new Error('Signer response did not match the queued ' + label + '.');
-    if (social) {
-      await writeJson(editionFile('.post-approved'), { event: signed }, 'wx');
-      console.log('Exosquare signature verified. The signed Nostr post was saved locally.');
-    } else if (production) {
-      await writeJson(editionFile('.approved'), { event: signed, manifest: edition.manifest }, 'wx');
-      console.log('Exosquare signature verified. The official snapshot is ready for relay publication.');
-    } else {
-      await writeJson(editionFile('.test-signed'), signed);
-      console.log('Throwaway signature verified and saved locally.');
+    for (const { date, edition } of pending) {
+      console.log('Requesting approval for', date);
+      const signed = await within(signer.signEvent(edition.unsigned), 180000);
+      if (!verifyApproval(signed, edition.unsigned, signerKey)) throw new Error('Signer response did not match the queued ' + label + '.');
+      if (production) {
+        const file = editionFile(social ? '.post-approved' : '.approved', date);
+        await writeJson(file, social ? { event: signed } : { event: signed, manifest: edition.manifest }, 'wx');
+        console.log('Saved verified Exosquare signature for', date, signed.id);
+      } else {
+        await writeJson(editionFile('.test-signed', date), signed);
+        console.log('Throwaway signature verified and saved locally.');
+      }
     }
   } finally {
     await signer?.close();
@@ -415,6 +489,7 @@ async function renderPost(date = editionDate) {
 }
 
 try {
+  if (additionalDates.length && command !== 'approve') throw new Error('Multiple edition dates are supported only for snapshot approval.');
   if (command === 'collect') await queueEdition();
   else if (command === 'prepare-weekly') await prepareWeekly();
   else if (command === 'preview-snapshot') await previewOfficial(false);

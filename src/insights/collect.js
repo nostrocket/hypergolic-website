@@ -84,6 +84,7 @@ function reader(url, deadline) {
       item => Array.isArray(item) && item[0] === tag && filter['#' + tag].includes(item[1]),
     ));
     if (!value || !/^[a-f0-9]{64}$/.test(value.id) || !filter.kinds.includes(value.kind) ||
+        (filter.ids && !filter.ids.includes(value.id)) ||
         !Number.isSafeInteger(time) || time < (filter.since ?? 0) || time > filter.until || !matches) {
       issues.add('Relay returned an event outside the requested filter');
       return;
@@ -129,7 +130,7 @@ export async function paginate(query, filter, cutoff, ingest, issues) {
   while (until >= 0) {
     const page = await query({ ...filter, limit: limits.page, until });
     for (const event of page.events) ingest(event);
-    if (!page.ok || page.complete) return page.ok;
+    if (!page.ok || (page.complete && !page.more)) return page.ok;
     if (!page.events.length) {
       if (page.more) issues.add('Relay reported more events without a pagination cursor');
       return !page.more;
@@ -147,8 +148,8 @@ export async function paginate(query, filter, cutoff, ingest, issues) {
     for (const event of boundary.events) ingest(event);
     if (!boundary.ok) return false;
     if (boundary.more || (!boundary.complete && (boundary.events.length >= limits.boundary ||
-        (page.events.length >= limits.page && boundary.events.length <= page.events.length)))) {
-      issues.add('Same-second pagination boundary remained saturated');
+        page.events.length >= limits.page || boundary.events.length !== page.events.length || boundary.events.length > 1 || page.more))) {
+      issues.add('Possible truncation at a shared timestamp (same-second event limit)');
     }
     until--;
   }
@@ -182,14 +183,41 @@ function deletionFilters(heads, peers) {
   return filters;
 }
 
-export async function collectWeekly() {
+// Some relays serve older versions only when addressed by event ID. Split partial
+// batches so a relay's internal limit cannot hide the remaining explicit targets.
+export async function checkKnownIds(peer, ids, cutoff, ingest) {
+  async function check(batch) {
+    const page = await peer.query({ kinds, ids: batch, until: cutoff, limit: batch.length });
+    for (const event of page.events) ingest(event);
+    if (!page.ok) return false;
+    if ((page.complete && !page.more) || (!page.events.length && !page.more)) return true;
+    const returned = new Set(page.events.map(e => e.id));
+    const missing = batch.filter(id => !returned.has(id));
+    if (!missing.length) return true;
+    if (missing.length === 1 && !returned.size) {
+      peer.issues.add('Relay reported more data for an unresolved exact ID');
+      return false;
+    }
+    const middle = Math.ceil(missing.length / 2);
+    if (!await check(missing.slice(0, middle))) return false;
+    return middle === missing.length || await check(missing.slice(middle));
+  }
+  for (let i = 0; i < ids.length; i += limits.targets) {
+    if (!await check(ids.slice(i, i + limits.targets))) return false;
+  }
+  return true;
+}
+
+export async function collectWeekly(knownIds = new Set()) {
   const observedAt = new Date().toISOString();
   const cutoff = Math.floor(Date.parse(observedAt) / 1000);
   const deadline = Date.now() + limits.deadline;
   const store = createStore({ maxEvents: 10000, maxBytes: 24 * 1024 * 1024, maxEventBytes: limits.eventBytes });
   const peers = RELAYS.map(url => reader(url, deadline));
+  const sourceIds = new Set();
   const ingest = peer => event => {
     const result = store.ingest(event, peer.url, cutoff);
+    if ((result === 'accepted' || result === 'duplicate') && kinds.includes(event.kind)) sourceIds.add(event.id);
     if (result === 'limited') peer.issues.add('Shared event store budget reached');
     if (result === 'oversized') peer.issues.add('Oversized event skipped');
     if (result === 'rejected') peer.issues.add('Invalid signed event skipped');
@@ -200,12 +228,20 @@ export async function collectWeekly() {
       for (const kind of kinds) {
         if (!await paginate(peer.query, { kinds: [kind] }, cutoff, ingest(peer), peer.issues)) complete = false;
       }
-      return { complete, pages: peer.replies, responded: peer.replies > 0 };
+      return { complete, pages: peer.replies };
     }));
+    const missing = [...knownIds].filter(id => !sourceIds.has(id)).sort();
+    const checks = await Promise.all(peers.map(async peer => ({
+      complete: await checkKnownIds(peer, missing, cutoff, ingest(peer)),
+      pages: peer.replies,
+    })));
+    const unresolved = missing.filter(id => !sourceIds.has(id));
+    const known = { total: knownIds.size, queried: missing.length,
+      recovered: missing.length - unresolved.length, unresolved: unresolved.length };
     const filters = deletionFilters(store.snapshot(cutoff).heads, peers);
     const relays = await Promise.all(peers.map(async (peer, index) => {
-      let complete = heads[index].complete;
-      if (heads[index].responded) {
+      let complete = heads[index].complete && checks[index].complete;
+      if (peer.replies > 0) {
         for (const filter of filters) {
           if (!await paginate(peer.query, filter, cutoff, ingest(peer), peer.issues)) {
             complete = false;
@@ -213,17 +249,18 @@ export async function collectWeekly() {
           }
         }
       }
-      const status = !heads[index].responded ? 'failed' : complete && !peer.issues.size ? 'complete' : 'limited';
+      const status = !peer.replies ? 'failed' : complete && !peer.issues.size ? 'complete' : 'limited';
       return {
         url: peer.url,
         status,
         publicationPages: heads[index].pages,
-        deletionPages: peer.replies - heads[index].pages,
+        knownIdPages: checks[index].pages - heads[index].pages,
+        deletionPages: peer.replies - checks[index].pages,
         ...(peer.largestSkippedFrame && { largestSkippedFrame: peer.largestSkippedFrame }),
         ...(peer.issues.size && { issues: [...peer.issues] }),
       };
     }));
-    return { store, coverage: { relays }, observedAt };
+    return { store, coverage: { relays, known }, observedAt, sourceEventIds: [...sourceIds].sort(), unresolved };
   } finally {
     for (const peer of peers) peer.close();
   }

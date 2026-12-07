@@ -48,7 +48,7 @@ Release highlights, upcoming features and the current Android download asset liv
 
 The website source is available under the [MIT License](LICENSE). Barlow and JetBrains Mono are distributed under the SIL Open Font License 1.1. [Barlow notice](public/assets/fonts/Barlow-OFL.txt) · [JetBrains Mono notice](public/assets/fonts/JetBrainsMono-OFL.txt)
 
-## Napplet Insights prototype
+## Napplet Insights
 
 Collect a bounded, read-only relay observation for the current UTC week:
 
@@ -117,7 +117,7 @@ The existing v1 format remains readable. Its digest authenticates the correspond
 archive manifest. Relay-only v1 editions can supply totals and charts. The page
 explains when a positive weekly count has no individual card details.
 
-The proposed v2 keeps those fields, changes `schemaVersion` to 2, and adds
+The Friday publisher uses v2. It keeps those fields, changes `schemaVersion` to 2, and adds
 `weeklyCards` to signed content plus a signed `["d", weekStartUtc]` index tag.
 Method 2 counts each head's signed publication timestamp within the half-open UTC
 week. Each card carries its Explorer coordinate or event ID, title (160 characters),
@@ -147,20 +147,26 @@ preview run `node scripts/preview-insights.mjs` and open
 `http://127.0.0.1:4481/insights/?week=2026-12-07`. The loopback relay on port 4482
 returns an original, a duplicate and a correction signed by a disposable in-memory
 key. This artificial week reuses Nov 30 card data. The fixture author is compiled
-into the development session only. The ordinary Friday collector still produces
-the existing signed-content format for review. Enabling v2 in that workflow is
-a separate publisher decision.
+into the development session only. The Friday collector uses the official key for its unsigned review template.
 
 ### Publish an official Exosquare edition
 
-Run these commands with the queued edition date:
+On Friday, `prepare-weekly` collects the current UTC week, creates the v2 cards,
+stages the unsigned release, and writes a readable preview plus the exact event
+template and expected ID. A rerun reuses the same draft. Inspect both previews
+before requesting the Exosquare signature. Then run the following from the
+checkout that owns the queue.
 
 ```sh
-node scripts/insights.mjs queue-release YYYY-MM-DD
-node scripts/insights.mjs preview-snapshot YYYY-MM-DD
 node scripts/insights.mjs approve YYYY-MM-DD --relay wss://relay.nip46.com
 node scripts/insights.mjs publish YYYY-MM-DD
 ```
+
+For historical drafts, use `queue-release YYYY-MM-DD` and
+`preview-snapshot YYYY-MM-DD` first. To approve several reviewed snapshots
+in one Amber pairing, give `approve` their dates separated by spaces.
+Each event requires its own matching signature. A retry picks up at the first
+unsigned edition. Run `publish` for each date to verify its receipt and share link.
 
 The release queue rechecks the previous official edition on its verified
 relays and checks the relay's advertised size limit if the new event is larger.
@@ -171,14 +177,18 @@ account in Amber for the approval. The CLI checks the account and the exact
 event before saving the signed release and matching manifest. The separate
 publish command submits that approved event, verifies read-back on a fresh
 connection and records a per-relay receipt. Rerunning publish reuses the same
-signed event and skips relays already serving it. The short social post is a
+signed event and skips relays already serving it. For v2 it also runs the site’s
+week query and confirms the selected event ID. Each subsequent page load can
+discover the edition at `/insights/?week=YYYY-MM-DD` without a website change. The short social post is a
 separate event.
 
 ### Prepare and sign an edition announcement
 
-Host the rendered PNG at `public/assets/insights/YYYY-MM-DD-share.png`. Once
-the dated page and image are live, save the post copy in
-`.insights-queue/YYYY-MM-DD.nostr-post.txt`, ending with the dated edition URL.
+For v2, save optional announcement copy in
+`.insights-queue/YYYY-MM-DD.nostr-post.txt` and end it with the query-string
+edition URL. The snapshot and its cards are available independently of this note.
+For v1 archives, the existing announcement flow expects the dated page and
+its hosted share PNG.
 
 ```sh
 node scripts/insights.mjs queue-post YYYY-MM-DD
@@ -186,27 +196,25 @@ node scripts/insights.mjs preview-post YYYY-MM-DD
 node scripts/insights.mjs approve-post YYYY-MM-DD --relay wss://relay.nip46.com
 ```
 
-Queueing verifies the live page, signed snapshot, and PNG before adding the
-image URL and its media metadata to the note. Amber approval saves the signed
-note locally.
+Queueing a v2 announcement verifies relay discovery and prepares a text-only note.
+The legacy v1 flow verifies the live page, signed snapshot and PNG before adding
+image metadata. Amber approval saves the signed note locally.
 
+### Relay coverage and historical editions
 
-### Weekly preparation
+Weekly collection fixes one UTC cutoff and pages each publication kind separately.
+An inclusive timestamp cursor and event-ID deduplication handle overlap. A larger
+same-second query checks a stalled cursor. An unconfirmed group of tied events,
+a relay warning or a reader limit is reported in the preview. The scan continues
+into older timestamps when possible.
 
-`node scripts/insights.mjs prepare-weekly` collects or reuses the current UTC
-week's unsigned draft, renders its share card, and writes the readable review
-and exact event template to the local queue. It skips an already-published
-edition. Schedule this command on Friday and review the generated preview
-before requesting Amber approval. The signing command checks that the event
-ID still matches the preview for the official Exosquare key.
+The collector checks its verified publication IDs against earlier signed manifests,
+local draft source IDs and optional lookup hints in `.insights-queue/known-event-ids.json`.
+It requests missing IDs in bounded batches, checks signatures and applies deletions
+before choosing the surviving heads. Broad-query omissions and unresolved IDs
+appear in the signed coverage and mark the sample partial. A complete request
+cannot establish what a relay no longer retains.
 
-
-Weekly collection fixes one UTC observation cutoff and pages each relay's
-publication heads using an inclusive timestamp cursor. It checks deletions
-by exact event ID and address in batches, and records relay limits in the
-preview. A relay marked complete finished the queries within the configured
-budgets. The sample reflects what those relays made available at the cutoff.
-
-Weekly activity counts observed publication heads whose signed event timestamp
-falls in the edition's Monday-to-Monday UTC interval. Updates count once per
-napplet, and older heads reached through pagination stay in the overall sample.
+Weekly activity counts each selected head whose signed timestamp falls in the
+Monday-to-Monday UTC week. Retrospective editions record both the historical cutoff
+and the actual retrieval time and identify reconstructed points in chart data.

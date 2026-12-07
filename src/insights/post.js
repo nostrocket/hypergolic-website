@@ -19,8 +19,12 @@ export function shareImagePath(weekStartUtc) {
   return '/assets/insights/' + weekStartUtc + '-share.png';
 }
 
+export function publicEditionUrl(snapshot) {
+  return site + (snapshot.schemaVersion === 2 ? '/insights/?week=' + snapshot.weekStartUtc : '/insights/' + snapshot.weekStartUtc + '/');
+}
+
 export function createPostPreview(snapshot, backdrop) {
-  const url = site + '/insights/' + snapshot.weekStartUtc + '/';
+  const url = publicEditionUrl(snapshot);
   const rows = capabilityRows(snapshot).slice(0, 4);
   const date = editionLabel(snapshot);
   const weeklyLabel = snapshot.methodVersion >= 2 ? 'published or updated' : 'new napplets';

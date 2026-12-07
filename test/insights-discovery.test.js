@@ -145,3 +145,17 @@ test('icons require declared raster type, bounded bytes and the exact SHA-256', 
   assert.equal(await verifiedIcon({ ...icon, hash: 'https://elsewhere.example' }, () => assert.fail()), null);
   assert.equal(await verifiedIcon(icon, async () => { throw new Error('offline'); }), null);
 });
+
+test('reconstructed history shows its signed cutoff, retrieval date and historical limits', () => {
+  const reconstruction = { asOfUtc: snapshot.observedAt, retrievedAtUtc: '2026-12-07T01:00:00.000Z', historicalCoverage: 'unknown' };
+  const historical = { ...snapshot, observedAt: reconstruction.retrievedAtUtc, reconstruction };
+  const entry = readSnapshot(sign(historical), author);
+  assert.ok(entry);
+  const html = renderInsights([{ ...entry, cards: historical.weeklyCards }], historical.weekStartUtc, new Set());
+  assert.match(html, /Reconstructed through 2026-12-04/);
+  assert.match(html, /retrieved 2026-12-07/);
+  assert.match(html, /reconstructed through 2026-12-04T/);
+  for (const asOfUtc of ['invalid', '2026-11-30T00:00:00.000Z', '2026-12-07T00:00:00.000Z']) {
+    assert.equal(validSnapshot({ ...historical, reconstruction: { ...reconstruction, asOfUtc } }), false);
+  }
+});

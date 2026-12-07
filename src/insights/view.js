@@ -41,15 +41,15 @@ function chart(heading, entries, route, format = String) {
       <text x="42" y="140">${entries[0].date}</text>
       ${entries.length > 1 && html`<text x="442" y="140" text-anchor="end">${entries.at(-1).date}</text>`}
     </svg>
-    <details><summary>Chart data</summary><ul>${entries.map(({ date, value, partial }) =>
-      html`<li><a href="${route(date)}">${date}</a> · ${value === null ? 'Unavailable' : format(value)}${partial && ' · partial coverage'}</li>`)}</ul></details>
+    <details><summary>Chart data</summary><ul>${entries.map(({ date, value, partial, cutoff }) =>
+      html`<li><a href="${route(date)}">${date}</a> · ${value === null ? 'Unavailable' : format(value)}${partial && ' · partial coverage'}${cutoff && html` · reconstructed through ${cutoff}`}</li>`)}</ul></details>
   </section>`;
 }
 
 function trends(editions, method, weeklyLabel, route) {
   const history = editions.slice(-12).map(e => e.snapshot);
   const domains = [...new Set(history.flatMap(s => Object.keys(s.capabilities)))].sort();
-  const series = value => history.map(s => ({ date: s.weekStartUtc, partial: s.coverage.status === 'partial', value: value(s) }));
+  const series = value => history.map(s => ({ date: s.weekStartUtc, partial: s.coverage.status === 'partial' || Boolean(s.reconstruction), cutoff: s.reconstruction?.asOfUtc, value: value(s) }));
   const activity = series(s => s.methodVersion === method ? s.totals.new : null);
   function count(s, domain) {
     if (!s.totals.comparable) return null;
@@ -85,7 +85,7 @@ export function renderInsights(editions, selectedWeek, archived, snapshotUrl) {
   const route = date => routes.get(date);
   const archive = html`<section aria-labelledby="archive-title"><h2 id="archive-title">Edition archive</h2>
     <ul class="edition-archive">${editions.toReversed().map(({ snapshot: s }) =>
-      html`<li><a href="${route(s.weekStartUtc)}">${editionLabel(s)}</a></li>`)}</ul></section>`;
+      html`<li><a href="${route(s.weekStartUtc)}">${editionLabel(s)}</a>${s.reconstruction && ' · reconstructed'}</li>`)}</ul></section>`;
   if (!edition) return html`<p>${selectedWeek ? 'This edition is unavailable from the current sources.' : 'No published editions yet.'}</p>${archive}`.value;
   const { snapshot: s, cards = [], draft } = edition;
   const dates = s.methodVersion === 2;
@@ -98,7 +98,9 @@ export function renderInsights(editions, selectedWeek, archived, snapshotUrl) {
     <h2 id="edition-title">${selectedWeek ? 'Weekly edition' : 'Latest edition'}</h2><nav aria-label="Edition date">
     ${nav(editions[idx - 1], 'Previous', '‹')}<time datetime="${s.weekStartUtc}">${editionLabel(s)}</time>${nav(editions[idx + 1], 'Next', '›')}</nav></div>
     ${draft && html`<p class="notice">Unsigned draft preview</p>`}
-    <p class="muted">Observed ${new Date(s.observedAt).toLocaleDateString('en', { timeZone: 'UTC', dateStyle: 'medium' })} UTC.
+    <p class="muted">${s.reconstruction ? html`Reconstructed through ${s.reconstruction.asOfUtc.slice(0, 16).replace('T', ' ')} UTC
+    from records retrieved ${s.observedAt.slice(0, 10)}. Some historical versions may be missing.` :
+    html`Observed ${new Date(s.observedAt).toLocaleDateString('en', { timeZone: 'UTC', dateStyle: 'medium' })} UTC.` }
     ${dates ? 'Weekly activity uses the latest signed publication date for each observed napplet.' : 'New napplets are first seen by Explorer.'}
     ${s.coverage.status === 'partial' && 'Relay coverage was partial this week.'}</p>
     <dl class="edition-totals"><div><dt>Napplets observed</dt><dd>${s.totals.observed}</dd></div>
@@ -107,7 +109,9 @@ export function renderInsights(editions, selectedWeek, archived, snapshotUrl) {
     <h3>Capabilities declared</h3>${rows.length ? html`<ul class="heat-tiles">${rows.map(({ name, count }, i) => html`
       <li style="--tile: ${shades[i]}; --tile-ink: ${i < 2 ? '#090d13' : '#fff7e8'}"><span>${name}</span><strong>${count}</strong></li>`)}</ul>` :
       html`<p class="muted">No declarations in this edition’s comparable sample.</p>`}
-    <details class="relay-coverage"><summary>Relay coverage</summary><ul>${s.coverage.relays.map(r => html`<li>${r.url} · ${r.status}</li>`)}</ul></details>
+    <details class="relay-coverage"><summary>Relay coverage</summary>
+      ${s.coverage.known && html`<p>Checked ${s.coverage.known.total} known publication IDs. Broad queries missed ${s.coverage.known.queried}. Exact lookups recovered ${s.coverage.known.recovered}, leaving ${s.coverage.known.unresolved} unresolved.</p>`}
+      <ul>${s.coverage.relays.map(r => html`<li>${r.url} · ${r.status}${r.issues?.length ? html`<ul>${r.issues.map(issue => html`<li>${issue}</li>`)}</ul>` : null}</li>`)}</ul></details>
     ${snapshotUrl && html`<a href="${snapshotUrl}">View signed snapshot</a>`}</section>
     ${trends(editions, s.methodVersion, weekly, route)}
     <section id="new-napplets" aria-labelledby="new-title"><h2 id="new-title">${dates ? 'Published or Updated This Week' : 'New Napplets'}</h2>

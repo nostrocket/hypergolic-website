@@ -35,17 +35,27 @@ export function inWeek(seconds, week) {
   return count(seconds) && seconds * 1000 >= start && seconds * 1000 < start + 7 * day;
 }
 
+export function coverageStatus(relays, known) {
+  if (relays.every(r => r.status === 'failed')) return 'failed';
+  return relays.every(r => r.status === 'complete') && !known?.queried ? 'complete' : 'partial';
+}
+
 function validCoverage(c) {
   if (!record(c) || !Array.isArray(c.relays) || !c.relays.length || c.relays.length > 32) return false;
   if (c.relays.some(r => !record(r) || !text(r.url, 256) || !/^wss:\/\/[^\s]+$/.test(r.url) ||
     !['complete', 'limited', 'failed'].includes(r.status))) return false;
+  if (c.relays.some(r => r.issues !== undefined && (!Array.isArray(r.issues) ||
+      r.issues.length > 32 || !r.issues.every(issue => text(issue, 256))))) return false;
+  const k = c.known;
+  if (k !== undefined && (!record(k) || ![k.total, k.queried, k.recovered, k.unresolved].every(count) ||
+      k.queried > k.total || k.queried !== k.recovered + k.unresolved)) return false;
   const responded = c.relays.filter(r => r.status !== 'failed').length;
   return responded > 0 && c.responded === responded && c.attempted === c.relays.length &&
     new Set(c.relays.map(r => r.url)).size === c.relays.length &&
-    c.status === (c.relays.every(r => r.status === 'complete') ? 'complete' : 'partial');
+    c.status === coverageStatus(c.relays, k);
 }
 
-function validCoordinate(value) {
+export function validCoordinate(value) {
   return text(value, 512) && value.isWellFormed() && (isDigest(value) ||
     /^(35129|15129):[0-9a-f]{64}:[^\u0000-\u001f\u007f]*$/u.test(value));
 }
@@ -71,6 +81,15 @@ export function validSnapshot(s) {
       !(Date.parse(s.observedAt) >= start) ||
       new Date(s.observedAt).toISOString() !== s.observedAt.replace(/(\d\d:\d\d:\d\d)Z$/, '$1.000Z') ||
       !validCoverage(s.coverage)) return false;
+  if (s.reconstruction !== undefined) {
+    const r = s.reconstruction;
+    if (s.schemaVersion !== 2 || !record(r) || r.historicalCoverage !== 'unknown' ||
+        r.retrievedAtUtc !== s.observedAt || !text(r.asOfUtc, 32)) return false;
+    const cutoff = Date.parse(r.asOfUtc);
+    if (!Number.isFinite(cutoff) || new Date(cutoff).toISOString() !== r.asOfUtc ||
+        cutoff < start || cutoff >= start + 7 * day || cutoff > Date.parse(s.observedAt)) return false;
+    if (!Array.isArray(s.weeklyCards) || s.weeklyCards.some(c => !record(c) || c.publishedAt * 1000 > cutoff)) return false;
+  }
   const t = s.totals;
   if (!record(t) || !count(t.observed) || !count(t.comparable) || t.comparable > t.observed ||
       !count(t.withNoDeclarations) || t.withNoDeclarations > t.comparable ||
