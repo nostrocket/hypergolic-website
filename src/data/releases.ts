@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.4.0',
+    date: '2026-12-09',
+    apk: 'hypergolic-0.4.0-4-arm64.apk',
+    summary: 'Pair two phones over Bluetooth and use compatible napplets together offline, including DingDong and BitChat. Import a device file into a napplet’s private Documents or play a compatible game with a paired controller.',
+  },
+  {
     tag: 'v0.3.0',
     date: '2026-11-29',
     apk: 'hypergolic-0.3.0-3-arm64.apk',
@@ -20,7 +26,4 @@ export const releases = [
   },
 ];
 
-export const comingUp: string[] = [
-  'Choose a file from your phone when a napplet asks you to open one. The napplet gets its own copy.',
-  'Play compatible games with an Xbox controller on Android or iPhone. Buttons and sticks control only the active napplet.',
-];
+export const comingUp: string[] = [];

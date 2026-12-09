@@ -1,5 +1,5 @@
-export const capabilityRelease = 'v0.3.0';
-export const capabilityReviewDate = '2026-11-29';
+export const capabilityRelease = 'v0.4.0';
+export const capabilityReviewDate = '2026-12-09';
 export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
 const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
 
@@ -170,7 +170,7 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'outbox', status: 'partial',
-    detail: 'Resolve relay lists, look up events, query up to 200 events, subscribe, and publish after approval.',
+    detail: 'Resolve relay lists, look up events, query up to 200 events, subscribe and publish after approval. With Neighbor access, read from or publish to a neighborhood address.',
     remaining: 'Limit each publication to the single signed event allowed by the draft. The release can also send a signed relay list. Verify routing with real relays on both platforms.',
     estimates: [{ size: 'S' }],
     references: [
@@ -182,7 +182,7 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'relay', status: 'partial',
-    detail: 'Query and subscribe to public events, and publish cleartext events after approval. Public subscriptions skip encrypted events and continue delivering other posts.',
+    detail: 'Query and subscribe to public events, and publish cleartext events after approval. Public subscriptions skip encrypted events. With Neighbor access, subscribe to a neighborhood address.',
     remaining: 'Implement encrypted publication and decrypt incoming encrypted events for the intended recipient. Verify both directions with real relays.',
     estimates: [{ size: 'L' }],
     references: [
@@ -193,7 +193,7 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'resource', status: 'partial',
-    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. The web API returns Blobs and converts supported static SVG images to PNG.',
+    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. The web API returns Blobs and converts supported static SVG images to PNG. Neighbor access also permits fetching verified Blossom files from a neighborhood.',
     remaining: 'Resolve and verify Hashtree references, including encrypted chunks. The adapter currently returns an unsupported-scheme error for htree URLs.',
     estimates: [{ size: 'M', scope: 'Resource reads with a Hashtree backend' }],
     references: [
@@ -229,7 +229,7 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'upload', status: 'full',
-    detail: 'Uploads approved raw bytes to Blossom, reports progress and returns a URL, SHA-256 hash, size and media type.',
+    detail: 'Select one file even when a napplet offers multiple selection. Approve a Blossom upload, follow progress and receive its URL, SHA-256, size and media type.',
     remaining: 'Repeat the linked v0.2.0 device cases on this release.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#upload' },
     estimates: [{ size: 'M' }],
@@ -240,13 +240,14 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'neighbor', status: 'none',
-    detail: 'The release exposes no Neighbor API.',
-    remaining: 'Let users choose peers per neighborhood, issue per-napplet addresses, route events and blobs, and revoke access across reconnects. Production sizing assumes one working transport on both platforms. FIPS interoperability also requires an iOS peer connection and event exchange with Myco.',
-    estimates: [{ size: 'XL', scope: 'Production, one transport' }, { size: 'M', scope: 'Two-phone LAN prototype' }, { size: 'XXL', scope: 'FIPS + Myco interoperability' }],
+    domain: 'neighbor', status: 'partial',
+    detail: 'See the neighborhoods you carry and which peers are reachable. Pair nearby phones and approve invitations by QR or NFC. Relay, Outbox, Resource and Upload each need their own grant for exchanging events or files.',
+    remaining: 'Bluetooth discovery runs in the foreground and requires Android 12 or later on Android. Outbox reads from neighborhood addresses omit full-text search.',
+    estimates: [],
     references: [
-      releaseGrants,
-      { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/146' },
+      { label: 'Nearby checks', url: '/capabilities/v0.4.0/tests/#neighbor' },
+      { label: 'Release operations', url: `${releaseSource}/docs/nap-support.md#neighbor` },
+      { label: 'Neighbor draft', url: `${draftSource}/7b81774ae8d0ab5c8dc66778d5fe0aae3b4005c3/naps/NAP-NEIGHBOR.md` },
     ],
   },
   {
@@ -302,10 +303,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'fs', status: 'partial',
-    detail: 'List, open, read and save files in a private Documents folder for each account and napplet. Notepad can reopen an edited document after a restart.',
+    detail: 'Open and save private documents for each account and napplet. Browse device files imports one selected file into Documents. Later edits affect the copy.',
     remaining: 'Add nested folders, file removal, moves and watches. Verify the existing document picker and saved files on a physical iPhone.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'File picker checks', url: '/capabilities/v0.4.0/tests/#fs' },
       { label: 'Documents and device checks', url: `${releaseSource}/docs/documents.md` },
       { label: 'File operations', url: `${releaseSource}/src/files/documents.ts` },
       { label: 'File System draft', url: `${draftSource}/bd1b9e912f05203bf38f7a1b04f920744fe6d625/naps/NAP-FS.md` },
@@ -362,13 +364,14 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'count', status: 'none',
-    detail: 'No napplet-facing API.',
-    remaining: 'Add relay filter counts, distinguish an unavailable count from zero and avoid counting the same result twice across sources.',
-    estimates: [{ size: 'S' }],
+    domain: 'count', status: 'partial',
+    detail: 'Count public events matching up to four constrained filters on the first configured network relay. Count has its own grant. A napplet can allow estimates or ask for a relay-confirmed exact result.',
+    remaining: 'Broad and private queries are outside the mobile profile. A relay can leave accuracy unspecified, so an exact count may be unavailable even when a comments list opens.',
+    estimates: [],
     references: [
-      releaseGrants,
-      { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/69' },
+      { label: 'Count checks', url: '/capabilities/v0.4.0/tests/#count' },
+      { label: 'Release operations', url: `${releaseSource}/docs/nap-support.md#event-counts` },
+      { label: 'Count draft', url: `${draftSource}/9353a0c6c02c595f7e65ebd6df3802a7a45fc6bf/naps/NAP-COUNT.md` },
     ],
   },
   {
@@ -444,14 +447,14 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'gamepad', status: 'none',
-    detail: 'The shell can show touch controls for games. Napplets have no Gamepad API for reading physical controller input.',
-    remaining: 'Route physical controller input through the shell to the focused napplet. Test connection changes and focus transfers with real controllers.',
-    estimates: [{ size: 'M' }],
+    domain: 'gamepad', status: 'full',
+    detail: 'Read connected controllers through the Gamepad API. Buttons and sticks control the focused napplet. Other subscribers see connection changes and neutral input.',
+    remaining: 'The published build’s emulator checks covered touch input. Controller and focus checks used development builds and browser fixtures.',
+    estimates: [],
     references: [
-      releaseGrants,
-      { label: 'Game controls', url: `${releaseSource}/docs/workspace-storage.md#game-controls` },
-      { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/130' },
+      { label: 'Controller checks', url: '/capabilities/v0.4.0/tests/#gamepad' },
+      { label: 'Focus and disconnect checks', url: `${releaseSource}/docs/conformance.md#gamepad` },
+      { label: 'Gamepad draft', url: `${draftSource}/0b28f77e3dfa0f07dd7c0f9d61a7090ee99f3a5e/naps/NAP-GAMEPAD.md` },
     ],
   },
   {
