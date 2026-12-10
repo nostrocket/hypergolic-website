@@ -1,5 +1,5 @@
-export const capabilityRelease = 'v0.4.0';
-export const capabilityReviewDate = '2026-12-09';
+export const capabilityRelease = 'v0.5.0';
+export const capabilityReviewDate = '2026-12-10';
 export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
 const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
 
@@ -88,8 +88,8 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'identity', status: 'partial',
-    detail: 'Read the active account’s public key, profile, relay preferences, follows, mutes, accepted badges and selected lists.',
-    remaining: 'Add blocked-user and zap-history reads. Both currently return an error.',
+    detail: 'Read the connected signer’s public key and the selected account’s public profile, relay preferences, follows, mutes, badges and lists. A public-only account or disconnected signer returns an empty key.',
+    remaining: 'Blocked users and zap history return distinct errors. The account has no hard-block list.',
     estimates: [{ size: 'M' }],
     references: [
       { label: 'Release identity coverage', url: `${releaseSource}/docs/public-identity-data.md` },
@@ -98,9 +98,9 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'inc', status: 'partial',
-    detail: 'Exchange approved topic messages and open channels to a particular running view, including a second instance of the same napplet.',
-    remaining: 'Deliver opaque topics such as napplet:ping. Keep two subscriptions to the same callback independent when either handle closes.',
+    domain: 'inc', status: 'full',
+    detail: 'Send approved messages on exact topics such as napplet:ping, or open a channel to a running view. Each subscription has its own handle, even when two use the same callback.',
+    remaining: 'Repeat the foreground routing and channel lifecycle journeys on production devices. Channels close when the shell enters the background.',
     estimates: [{ size: 'S' }],
     references: [
       { label: 'Topic validation', url: `${releaseSource}/src/routing/routing-contract.ts` },
@@ -113,8 +113,8 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'intent', status: 'partial',
-    detail: 'Discover installed named and snapshot handlers, choose one and deliver an approved request. Settings can import a published default for an installed handler.',
-    remaining: 'Include root manifests (kind 15129) in handler selection. Looking up and installing an uninstalled recommendation is optional in the pinned draft.',
+    detail: 'Discover installed named, root and snapshot handlers. Choose a compatible handler, approve the request and optionally save a default.',
+    remaining: 'The selected profile excludes handler hints. Verify recommendation fallback and cold dispatch on both mobile platforms.',
     estimates: [{ size: 'M' }],
     references: [
       { label: 'Release routing', url: `${releaseSource}/docs/intent-inc.md` },
@@ -124,10 +124,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'keys', status: 'partial',
-    detail: 'Register shortcut actions in a focused napplet. On a canvas, button or the unfocused document body, the shell receives eligible unbound key combinations.',
-    remaining: 'Handle other eligible non-text controls while preserving editing and reserved shortcuts. Verify hardware key forwarding and action bindings on both platforms.',
+    detail: 'Register shortcuts in a focused napplet. The shell handles eligible key combinations on a canvas, button, ordinary link or the document body.',
+    remaining: 'Other controls and editors handle their own input. Verify hardware key forwarding on both platforms.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#keyboard' },
       { label: 'Release key policy', url: `${releaseSource}/docs/capability-contract.md` },
       { label: 'Key forwarding', url: `${releaseSource}/runtime/patches/@kehto__shell@0.20.0.patch` },
       { label: 'Keys draft', url: `${draftSource}/8869a4cf77b023f4b049f47c546910a0280dc1a6/naps/NAP-KEYS.md` },
@@ -135,8 +136,8 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'link', status: 'full',
-    detail: 'Open an approved HTTPS link with the device’s handler, or open a verified named napplet from its Nostr address inside Hypergolic.',
-    remaining: 'Repeat the earlier HTTPS device checks and verify named napplet links on both platforms.',
+    detail: 'Open an approved HTTPS link or a verified named napplet. Discover explains failed opens. After you decline a napplet’s request, later requests from it wait for you to tap Review request.',
+    remaining: 'Verify HTTPS handoff and named-link review against each supported device handler.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#link' },
     estimates: [{ size: 'XS' }],
     references: [
@@ -170,10 +171,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'outbox', status: 'partial',
-    detail: 'Resolve relay lists, look up events, query up to 200 events, subscribe and publish after approval. With Neighbor access, read from or publish to a neighborhood address.',
-    remaining: 'Limit each publication to the single signed event allowed by the draft. The release can also send a signed relay list. Verify routing with real relays on both platforms.',
+    detail: 'Resolve relay lists and query up to 200 events with up to 32 filters per request. A live subscription accepts five filters. Publish after approval. Neighbor access enables neighborhood destinations.',
+    remaining: 'Doc Review still reported a relay subscription error on Android after the five filters were accepted. Publication can also redistribute a signed relay list alongside the primary event.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#outbox' },
       { label: 'Build 3 public reads', url: '/capabilities/v0.3.0/tests/#outbox' },
       { label: 'Release routing and divergence', url: `${releaseSource}/docs/outbox-routing.md` },
       { label: 'Publication plan', url: `${releaseSource}/src/outbox/publication-plan.ts` },
@@ -182,7 +184,7 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'relay', status: 'partial',
-    detail: 'Query and subscribe to public events, and publish cleartext events after approval. Public subscriptions skip encrypted events. With Neighbor access, subscribe to a neighborhood address.',
+    detail: 'Query or subscribe with up to four filters and publish cleartext events after approval. Public subscriptions skip encrypted events. With Neighbor access, subscribe to a neighborhood address.',
     remaining: 'Implement encrypted publication and decrypt incoming encrypted events for the intended recipient. Verify both directions with real relays.',
     estimates: [{ size: 'L' }],
     references: [
@@ -193,10 +195,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'resource', status: 'partial',
-    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. The web API returns Blobs and converts supported static SVG images to PNG. Neighbor access also permits fetching verified Blossom files from a neighborhood.',
-    remaining: 'Resolve and verify Hashtree references, including encrypted chunks. The adapter currently returns an unsupported-scheme error for htree URLs.',
+    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. Renewed Resource access can read immutable Hashtree files, including supported encrypted chunks. Static SVGs can render as PNG.',
+    remaining: 'Mutable Hashtree roots, directory listings, writes and streaming remain unavailable. Downloads and supported formats have bounded sizes.',
     estimates: [{ size: 'M', scope: 'Resource reads with a Hashtree backend' }],
     references: [
+      { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#resource' },
       { label: 'Supported schemes', url: `${releaseSource}/src/resources/resource-contract.ts` },
       { label: 'Release resource profile', url: `${releaseSource}/docs/resource-access.md` },
       { label: 'Resource response', url: `${releaseSource}/runtime/src/resource-adapter.ts` },
@@ -205,8 +208,8 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'shell', status: 'partial',
-    detail: 'Modern published napplets can discover and call granted domains before the shell reports its environment. The shell also reports the current services.',
-    remaining: 'Older publications that use the legacy transport still depend on the startup handshake. Verify early access and scoped discovery across supported guest formats.',
+    detail: 'Modern published napplets discover installed features synchronously and can call Theme before the shell reports readiness. Service discovery follows the environment message.',
+    remaining: 'Legacy publications still depend on their startup handshake. Verify early calls across supported guest formats.',
     estimates: [{ size: 'XS' }],
     references: [
       { label: 'Early discovery checks', url: `${releaseSource}/tools/conformance/host.mjs` },
@@ -293,10 +296,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'hashtree', status: 'none',
-    detail: 'No standalone API.',
-    remaining: 'Resolve mutable roots, verify and traverse trees, read and write files, publish roots and manage pins, transfers and jobs. Assumes a reusable HTS-01 library.',
+    detail: 'Immutable Hashtree files can be read through Resource. There is no standalone Hashtree grant.',
+    remaining: 'Resolve mutable roots, list and edit directories, publish roots, and manage pins, transfers and jobs.',
     estimates: [{ size: 'XL' }],
     references: [
+      { label: 'Immutable Resource reads', url: `${releaseSource}/docs/resource-access.md#immutable-hashtree-reads` },
       releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/73' },
     ],
@@ -354,13 +358,15 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'catalog', status: 'none',
-    detail: 'No napplet-facing API.',
-    remaining: 'Expose the existing verified catalogue as a read-only snapshot. Return opaque IDs that select the same publisher and handler in Intent.',
+    domain: 'catalog', status: 'full',
+    detail: 'Read a snapshot of verified named napplets cached for the active account, including their roles, conventions and current handlers. Applications without an advertised role also appear.',
+    remaining: 'Parameter details appear only when verifiable. The shell allows one scan at a time, one per account every five seconds, and up to 512 KiB per snapshot.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#catalog' },
+      { label: 'Verified local catalog', url: `${releaseSource}/docs/catalog.md` },
+      { label: 'Catalog draft', url: `${draftSource}/7573383ffe33b9ef7c57248ec84736cc93d8d184/naps/NAP-CATALOG.md` },
       releaseGrants,
-      { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/95' },
     ],
   },
   {
@@ -508,14 +514,16 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'system', status: 'none',
-    detail: 'The workspace menu shows diagnostics for a published napplet. Napplets have no System API to read diagnostics.',
-    remaining: 'Expose scoped diagnostics for capabilities, services, relays, cache and media. Verify isolation of each napplet’s private state.',
+    domain: 'system', status: 'partial',
+    detail: 'Inspect the capabilities, services and scopes visible to this napplet. Storage access adds its own usage, rounded to 4 KiB, and quota. Media reports grant availability.',
+    remaining: 'Relay transport health, event-cache measurements and live media health are unavailable.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#system' },
+      { label: 'Scoped system status', url: `${releaseSource}/docs/system-status.md` },
+      { label: 'System draft', url: `${draftSource}/b896ed2d49e432211d2851633162b5c3071cb9d4/naps/NAP-SYSTEM.md` },
       releaseGrants,
       { label: 'Workspace diagnostics', url: `${releaseSource}/src/shell/NappletDiagnostics.tsx` },
-      { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/64' },
     ],
   },
   {
