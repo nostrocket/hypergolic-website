@@ -218,3 +218,20 @@ cannot establish what a relay no longer retains.
 Weekly activity counts each selected head whose signed timestamp falls in the
 Monday-to-Monday UTC week. Retrospective editions record both the historical cutoff
 and the actual retrieval time and identify reconstructed points in chart data.
+
+## Observed napplet journeys
+
+The static compatibility page reads `src/data/observed-compatibility.json`.
+To add a result, open the selected publication in the ordinary Hypergolic
+launch review. Match its signed event ID and HTML SHA-256 to the Explorer
+entry, exercise the published app, and retain the observation with the shell
+build receipt. Record the actual date, platform and OS, shell version and commit,
+and the build artifact SHA-256 when available. Include the steps that worked and
+what prevented further progress. Use Functional for a completed journey, Partial
+for a partially completed journey, and Blocked when the primary task could not
+proceed. Each platform and shell build has its own row. Leave unobserved journeys
+out of this data file.
+
+Run `pnpm run build:pages` and open `/compatibility/` in the local preview.
+The Explorer continues to display declared requirements. The Capabilities page
+links to protocol and Lab evidence.

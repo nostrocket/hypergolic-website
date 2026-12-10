@@ -1,0 +1,41 @@
+---
+import Reference from '../layouts/Reference.astro';
+import observations from '../data/observed-compatibility.json';
+
+const publicationCount = new Set(observations.map(row => row.coordinate)).size;
+const platforms = [...new Set(observations.map(row => row.platform))].join(', ');
+const description = 'Results from using signed napplets through Hypergolic, with exact publication versions, platforms and observed limitations.';
+---
+<Reference title="Published napplet compatibility" {description} active="capabilities">
+  <div slot="intro" class="page-intro">
+    <h1>Published napplet compatibility</h1>
+    <p>{description}</p>
+  </div>
+  <p>Each result applies to the journey, publication and build shown. Functional means the recorded task completed. Partial means some steps worked. Blocked means the user could not complete the task.</p>
+  <p>The report covers {publicationCount} independently published napplets. The recorded platforms are {platforms}. The newest results appear first. Earlier rows retain the versions used in those tests. The <a href="/explorer/">Explorer</a> shows declared capabilities. The <a href="/capabilities/">capability table</a> links to shell and Lab checks.</p>
+  <div class="observations">
+    {[...observations].sort((a, b) => b.date.localeCompare(a.date)).map(row => <article>
+      <h2>{row.title}</h2>
+      <p><strong>{row.status}</strong> · {row.platform} · <time datetime={row.date}>{row.date}</time></p>
+      <p>{row.result}</p>
+      <details><summary>Publication and build</summary>
+        <dl>
+          <dt>Hypergolic</dt><dd>v{row.release} · <code>{row.commit}</code></dd>
+          {row.shellArtifactSha256 && <><dt>Shell artifact SHA-256</dt><dd><code>{row.shellArtifactSha256}</code></dd></>}
+          {row.verification && <><dt>Verification</dt><dd>{row.verification}</dd></>}
+          <dt>Publication address</dt><dd><code>{row.coordinate}</code></dd>
+          <dt>Signed event ID</dt><dd><code>{row.eventId}</code></dd>
+          <dt>HTML SHA-256</dt><dd><code>{row.htmlSha256}</code></dd>
+        </dl>
+      </details>
+    </article>)}
+  </div>
+</Reference>
+<style>
+  .observations { max-width: 76ch; overflow-wrap: anywhere; }
+  article { border-top: 1px solid var(--line); padding-block: 1rem; }
+  h2 { margin-block: .3rem; }
+  dt { color: var(--muted); }
+  dd { margin: .2rem 0 .7rem; }
+  code { font: .9em var(--mono); }
+</style>

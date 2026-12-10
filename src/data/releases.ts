@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.5.0',
+    date: '2026-12-10',
+    apk: 'hypergolic-0.5.0-5-arm64.apk',
+    summary: 'Give napplets the full width of your phone in portrait and switch between them from the header. Open several napplets in a row from Discover and see why a link could not open.',
+  },
+  {
     tag: 'v0.4.0',
     date: '2026-12-09',
     apk: 'hypergolic-0.4.0-4-arm64.apk',

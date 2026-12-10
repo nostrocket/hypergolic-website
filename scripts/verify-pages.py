@@ -55,7 +55,7 @@ edition_routes = tuple(
     f"/insights/{edition.stem}/"
     for edition in sorted((dist.parent / "data" / "insights").glob("????-??-??.json"))
 )
-routes = ("/", *home_links, *evidence_routes, *edition_routes)
+routes = ("/", *home_links, "/compatibility/", *evidence_routes, *edition_routes)
 page_ids = {}
 for route in routes:
     page = Page()
