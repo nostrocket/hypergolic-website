@@ -196,9 +196,11 @@ node scripts/insights.mjs preview-post YYYY-MM-DD
 node scripts/insights.mjs approve-post YYYY-MM-DD --relay wss://relay.nip46.com
 ```
 
-Queueing a v2 announcement verifies relay discovery and prepares a text-only note.
-The legacy v1 flow verifies the live page, signed snapshot and PNG before adding
-image metadata. Amber approval saves the signed note locally.
+Queueing a v2 announcement verifies relay discovery. To attach a branded image,
+place the rendered PNG at `public/assets/insights/YYYY-MM-DD-share.png` and
+publish that asset. Queueing checks the hosted bytes before it adds the
+image URL and attachment metadata to the note. Amber approval saves the
+signed note locally.
 
 ### Relay coverage and historical editions
 

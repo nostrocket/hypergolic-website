@@ -220,6 +220,13 @@ async function publishRelease() {
   if (JSON.parse(event.content).schemaVersion === 2) console.log('Discoverable edition:', await confirmDiscoverable(event));
 }
 
+function announcementImage(snapshot, url, png) {
+  const { alt } = createPostPreview(snapshot);
+  return ['imeta', 'url ' + url, 'm image/png',
+    'dim ' + png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), 'alt ' + alt,
+    'x ' + createHash('sha256').update(png).digest('hex')];
+}
+
 async function queuePost() {
   const approved = await loadJson(editionFile('.approved'));
   const release = await loadJson(editionFile('.release'));
@@ -235,8 +242,24 @@ async function queuePost() {
     const draft = await readFile(editionFile('', editionDate).replace(/\.json$/, '.nostr-post.txt'), 'utf8');
     if (!draft.trim().endsWith(url)) throw new Error('The announcement must end with ' + url);
     const unsigned = { kind: 1, created_at: Math.floor(Date.now() / 1000), content: draft.trim(), tags: [] };
+    const imagePath = shareImagePath(editionDate);
+    const local = await readFile(resolve('public', '.' + imagePath)).catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (local) {
+      const imageUrl = new URL(imagePath, url).href;
+      const response = await fetch(imageUrl, { redirect: 'error', signal: AbortSignal.timeout(12000) });
+      if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/png' ||
+          !local.equals(Buffer.from(await response.arrayBuffer()))) {
+        throw new Error('The hosted share image did not match the prepared PNG.');
+      }
+      unsigned.content += '\n\n' + imageUrl;
+      unsigned.tags.push(announcementImage(snapshot, imageUrl, local));
+    }
     await writeJson(editionFile('.post-queued'), { expectedPubkey: publisherKey, unsigned }, 'wx');
     console.log('Queued Exosquare Nostr post:', editionFile('.post-queued'));
+    console.log(unsigned.content);
     return;
   }
 
@@ -265,15 +288,11 @@ async function queuePost() {
     throw new Error('The live edition, signed snapshot, and share card did not match the prepared release.');
   }
   if (!draft.trim().endsWith(editionUrl)) throw new Error('The prepared post must end with its dated edition URL.');
-  const { alt } = createPostPreview(JSON.parse(event.content));
   const unsigned = {
     kind: 1,
     created_at: Math.floor(Date.now() / 1000),
     content: draft.trim() + '\n\n' + imageUrl,
-    tags: [
-      ['imeta', 'url ' + imageUrl, 'm image/png', 'dim ' + png.readUInt32BE(16) + 'x' + png.readUInt32BE(20),
-        'alt ' + alt, 'x ' + createHash('sha256').update(png).digest('hex')],
-    ],
+    tags: [announcementImage(snapshot, imageUrl, png)],
   };
   await writeJson(editionFile('.post-queued'), { expectedPubkey: publisherKey, unsigned }, 'wx');
   console.log('Queued Exosquare Nostr post:', editionFile('.post-queued'));
