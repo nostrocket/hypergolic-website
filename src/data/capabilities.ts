@@ -1,5 +1,5 @@
-export const capabilityRelease = 'v0.5.0';
-export const capabilityReviewDate = '2026-12-10';
+export const capabilityRelease = 'v0.6.0';
+export const capabilityReviewDate = '2026-12-14';
 export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
 const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
 
@@ -47,6 +47,7 @@ export const capabilities: Capability[] = [
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#storage' },
     estimates: [],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#android' },
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
       { label: 'Storage operations', url: `${releaseSource}/src/runtime/capability-broker.ts` },
       { label: 'Storage draft', url: `${draftSource}/f71e84ebca7474db260346cbfc2d88f41b4e421e/naps/NAP-STORAGE.md` },
@@ -66,21 +67,22 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'config', status: 'partial',
-    detail: 'Register a settings schema, subscribe to values and schema errors, and open a settings editor. An unchanged field follows new defaults. An explicitly saved choice persists.',
-    remaining: 'Support valid schemas beyond the current limits of 4,096 characters per string and 256 items per array. Verify registration and updates on devices.',
+    detail: 'Register settings, edit them in the shell and subscribe to changes. Settings follow the account and verified napplet version across restarts.',
+    remaining: 'Schemas allow four object levels within 32 KiB and 2,048 nodes. Check repeated edits and retries on devices.',
     estimates: [{ size: 'S' }],
     references: [
       { label: 'Release behavior', url: `${releaseSource}/docs/notifications-configuration.md` },
       { label: 'Schema validation', url: `${releaseSource}/src/presentation/config-schema.ts` },
-      { label: 'Config draft', url: `${draftSource}/448013e6d8cb8c75dce49576b3e7c0d46d960eac/naps/NAP-CONFIG.md` },
+      { label: 'Config draft', url: `${draftSource}/bed9cb5b1e7c9b5babee8870aa18b12949af1d62/naps/NAP-CONFIG.md` },
     ],
   },
   {
     domain: 'cvm', status: 'partial',
-    detail: 'Send reviewed, encrypted requests to a known free tool provider. On a pre-release Android build, Funclet returned artist search results and Shiftfield displayed its leaderboard.',
-    remaining: 'Verify direct calls on a physical iPhone. Provider discovery, registry lookup and execution need implementation. Paid calls also need budgets, approval and settlement.',
+    detail: 'Renew access to discover providers and look up tool descriptions on configured relays. Review each encrypted request to a free tool. Earlier grants still support direct calls.',
+    remaining: 'Check live providers on both platforms. Calls require the foreground and time out after two minutes. Paid tools are unavailable.',
     estimates: [{ size: 'S', scope: 'Free-provider profile' }, { size: 'XXL', tokens: '900k–2M', scope: 'Broader paid ecosystem' }],
     references: [
+      { label: 'Provider directory', url: `${releaseSource}/docs/cvm.md#selected-behavior` },
       { label: 'Pre-release Android provider tests', url: `${releaseSource}/docs/cvm.md#published-provider-checks` },
       { label: 'CVM request dispatch', url: `${releaseSource}/src/cvm/cvm-session.ts` },
       { label: 'CVM draft', url: `${draftSource}/28cf1bdb5c6412bfbfcecb79a5a5121e18376f2f/naps/NAP-CVM.md` },
@@ -88,13 +90,13 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'identity', status: 'partial',
-    detail: 'Read the connected signer’s public key and the selected account’s public profile, relay preferences, follows, mutes, badges and lists. A public-only account or disconnected signer returns an empty key.',
-    remaining: 'Blocked users and zap history return distinct errors. The account has no hard-block list.',
+    detail: 'Read a public key, profile, relay preferences, follows, badges and approved lists. Reading blocked accounts or received zap receipts requires separate approval.',
+    remaining: 'Bookmarks expose public entries only. Verify revocation on both phones.',
     estimates: [{ size: 'M' }],
     references: [
       { label: 'Release identity coverage', url: `${releaseSource}/docs/public-identity-data.md` },
       { label: 'Identity reads', url: `${releaseSource}/src/identity/identity-projection.ts` },
-      { label: 'Identity draft', url: `${draftSource}/5ac0490461ca6fec2f0d2e45b4835cf9bc08de24/naps/NAP-IDENTITY.md` },
+      { label: 'Identity draft', url: `${draftSource}/005a70fd3e3f80f8221219c298c3a74170735b82/naps/NAP-IDENTITY.md` },
     ],
   },
   {
@@ -113,25 +115,27 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'intent', status: 'partial',
-    detail: 'Discover installed named, root and snapshot handlers. Choose a compatible handler, approve the request and optionally save a default.',
-    remaining: 'The selected profile excludes handler hints. Verify recommendation fallback and cold dispatch on both mobile platforms.',
+    detail: 'Send a request to an installed handler. A saved default takes priority over a recommendation. You can choose another compatible handler during review.',
+    remaining: 'Recommendations cannot install handlers. Check fallback with multiple installed handlers on both phones.',
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Release routing', url: `${releaseSource}/docs/intent-inc.md` },
       { label: 'Manifest selection', url: `${releaseSource}/src/napplets/verified-artifact.ts` },
-      { label: 'Intent draft', url: `${draftSource}/43cb3a4e855570ec4b90b9cc05f0c721e5ad0aab/naps/NAP-INTENT.md` },
+      { label: 'Intent draft', url: `${draftSource}/005a70fd3e3f80f8221219c298c3a74170735b82/naps/NAP-INTENT.md` },
     ],
   },
   {
     domain: 'keys', status: 'partial',
-    detail: 'Register shortcuts in a focused napplet. The shell handles eligible key combinations on a canvas, button, ordinary link or the document body.',
-    remaining: 'Other controls and editors handle their own input. Verify hardware key forwarding on both platforms.',
+    detail: 'Register up to 32 shortcuts per view. Hypergolic reserves each binding across open views and forwards eligible keys to the focused napplet.',
+    remaining: 'Text fields and editors keep their own input. Verify shortcuts with physical keyboards on both platforms.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#keyboard' },
       { label: 'Release key policy', url: `${releaseSource}/docs/capability-contract.md` },
       { label: 'Key forwarding', url: `${releaseSource}/runtime/patches/@kehto__shell@0.20.0.patch` },
-      { label: 'Keys draft', url: `${draftSource}/8869a4cf77b023f4b049f47c546910a0280dc1a6/naps/NAP-KEYS.md` },
+      { label: 'Keys draft', url: `${draftSource}/f3292a15479a5a99520e89176abba51d6d9a9cef/naps/NAP-KEYS.md` },
     ],
   },
   {
@@ -148,10 +152,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'media', status: 'partial',
-    detail: 'Play foreground HTTPS MP4 video and MP3 radio in the shell. Live radio is limited to 15 minutes or 32 MiB per session.',
-    remaining: 'Apply a napplet’s metadata updates to the player. Verify title changes and playback controls on Android and iOS.',
+    detail: 'Use a napplet’s foreground player or the shell player. Approved MP3 and AAC/M4A files can play while locked with system controls. Video and live MP3 radio stay in the foreground.',
+    remaining: 'Each source needs approval. Some files download in full before playback. Radio stops at 15 minutes or 32 MiB. Playlists and segmented streams are unavailable.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#audio' },
       { label: 'Release playback profile', url: `${releaseSource}/docs/media-playback.md` },
       { label: 'Media message handling', url: `${releaseSource}/runtime/src/media-wire.ts` },
       { label: 'Media draft', url: `${draftSource}/7806f438530251fce5129f8e6239d6b642278759/naps/NAP-MEDIA.md` },
@@ -171,10 +176,12 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'outbox', status: 'partial',
-    detail: 'Resolve relay lists and query up to 200 events with up to 32 filters per request. A live subscription accepts five filters. Publish after approval. Neighbor access enables neighborhood destinations.',
-    remaining: 'Doc Review still reported a relay subscription error on Android after the five filters were accepted. Publication can also redistribute a signed relay list alongside the primary event.',
+    detail: 'Query with up to 32 filters or subscribe with up to five. After approval, the shell can retry the same signed event at public relays that have yet to confirm delivery.',
+    remaining: 'Retries require the same account, version and grant in the foreground. A missing acknowledgement can leave delivery uncertain. Repeat live delivery on the signed APK.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#delivery' },
+      { label: 'Delivery retries', url: `${releaseSource}/docs/outbox-routing.md#internal-delivery-journal` },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#outbox' },
       { label: 'Build 3 public reads', url: '/capabilities/v0.3.0/tests/#outbox' },
       { label: 'Release routing and divergence', url: `${releaseSource}/docs/outbox-routing.md` },
@@ -184,39 +191,42 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'relay', status: 'partial',
-    detail: 'Query or subscribe with up to four filters and publish cleartext events after approval. Public subscriptions skip encrypted events. With Neighbor access, subscribe to a neighborhood address.',
-    remaining: 'Implement encrypted publication and decrypt incoming encrypted events for the intended recipient. Verify both directions with real relays.',
+    detail: 'Query or subscribe with up to four filters. Review publication of public events or encrypted kind 4 messages. Recipient reads require separate permission and a private connection to the shell.',
+    remaining: 'Encrypted messages support one recipient and a local signer using NIP-44 or NIP-04. Verify both directions with independent relays.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'Encrypted messages', url: `${releaseSource}/docs/relay-subscriptions.md#encrypted-relay-messages` },
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
       { label: 'Subscription delivery', url: `${releaseSource}/src/network/relay-subscriptions.ts` },
-      { label: 'Relay draft', url: `${draftSource}/0be8abce18beb46ca37bd4ddd042f58d30b4eedc/naps/NAP-RELAY.md` },
+      { label: 'Relay draft', url: `${draftSource}/9f30b3505335a52c574ff570576687d6467021ff/naps/NAP-RELAY.md` },
     ],
   },
   {
     domain: 'resource', status: 'partial',
-    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. Renewed Resource access can read immutable Hashtree files, including supported encrypted chunks. Static SVGs can render as PNG.',
-    remaining: 'Mutable Hashtree roots, directory listings, writes and streaming remain unavailable. Downloads and supported formats have bounded sizes.',
+    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. Read verified Hashtree files by hash or through a signed mutable root. Supported static SVGs render as PNG.',
+    remaining: 'Owner-only Hashtree roots, directory listings, XML feeds and streaming are unavailable. File size and format limits apply.',
     estimates: [{ size: 'M', scope: 'Resource reads with a Hashtree backend' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#resource' },
       { label: 'Supported schemes', url: `${releaseSource}/src/resources/resource-contract.ts` },
       { label: 'Release resource profile', url: `${releaseSource}/docs/resource-access.md` },
       { label: 'Resource response', url: `${releaseSource}/runtime/src/resource-adapter.ts` },
-      { label: 'Resource draft', url: `${draftSource}/8c0645d32ceb159bc3e8bcec1107a92862b7e86a/naps/NAP-RESOURCE.md` },
+      { label: 'Resource draft', url: `${draftSource}/ae5b9c64ab8a4d8909f288829a01e99d6bd713bc/naps/NAP-RESOURCE.md` },
     ],
   },
   {
     domain: 'shell', status: 'partial',
-    detail: 'Modern published napplets discover installed features synchronously and can call Theme before the shell reports readiness. Service discovery follows the environment message.',
-    remaining: 'Legacy publications still depend on their startup handshake. Verify early calls across supported guest formats.',
+    detail: 'Modern napplets can discover available capabilities and call granted operations before the first ready message. The shell then supplies a scoped environment snapshot.',
+    remaining: 'The older read-only bridge has no Shell domain. Legacy window messages still require a handshake.',
     estimates: [{ size: 'XS' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Early discovery checks', url: `${releaseSource}/tools/conformance/host.mjs` },
       { label: 'Published guest transports', url: `${releaseSource}/docs/published-open.md#guest-transport` },
       { label: 'Startup behavior', url: `${releaseSource}/runtime/patches/@kehto__shell@0.20.0.patch` },
       { label: 'Session readiness', url: `${releaseSource}/runtime/src/main.ts` },
-      { label: 'Shell draft', url: `${draftSource}/377bf939c6c906817084b43dd21d424de646dbc2/naps/NAP-SHELL.md` },
+      { label: 'Shell draft', url: `${draftSource}/005a70fd3e3f80f8221219c298c3a74170735b82/naps/NAP-SHELL.md` },
     ],
   },
   {
@@ -237,6 +247,7 @@ export const capabilities: Capability[] = [
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#upload' },
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#bluetooth' },
       { label: 'Release upload workflow', url: `${releaseSource}/docs/upload-access.md` },
       { label: 'Upload completion', url: `${releaseSource}/src/uploads/upload-service.ts` },
       { label: 'Upload draft', url: `${draftSource}/a7cc17463cbf5d9cb87884b31071bc4fc826034c/naps/NAP-UPLOAD.md` },
@@ -248,6 +259,7 @@ export const capabilities: Capability[] = [
     remaining: 'Bluetooth discovery runs in the foreground and requires Android 12 or later on Android. Outbox reads from neighborhood addresses omit full-text search.',
     estimates: [],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#bluetooth' },
       { label: 'Nearby checks', url: '/capabilities/v0.4.0/tests/#neighbor' },
       { label: 'Release operations', url: `${releaseSource}/docs/nap-support.md#neighbor` },
       { label: 'Neighbor draft', url: `${draftSource}/7b81774ae8d0ab5c8dc66778d5fe0aae3b4005c3/naps/NAP-NEIGHBOR.md` },
@@ -296,21 +308,22 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'hashtree', status: 'none',
-    detail: 'Immutable Hashtree files can be read through Resource. There is no standalone Hashtree grant.',
-    remaining: 'Resolve mutable roots, list and edit directories, publish roots, and manage pins, transfers and jobs.',
+    detail: 'Resource can read files by hash and through signed mutable roots. There is no standalone Hashtree grant.',
+    remaining: 'Directory listing, writes, root publication and pin management remain unavailable.',
     estimates: [{ size: 'XL' }],
     references: [
-      { label: 'Immutable Resource reads', url: `${releaseSource}/docs/resource-access.md#immutable-hashtree-reads` },
+      { label: 'Hashtree file reads', url: `${releaseSource}/docs/resource-access.md#hashtree-reads` },
       releaseGrants,
       { label: 'Proposal', url: 'https://github.com/napplet/naps/pull/73' },
     ],
   },
   {
     domain: 'fs', status: 'partial',
-    detail: 'Open and save private documents for each account and napplet. Browse device files imports one selected file into Documents. Later edits affect the copy.',
-    remaining: 'Add nested folders, file removal, moves and watches. Verify the existing document picker and saved files on a physical iPhone.',
+    detail: 'After renewed access, create private folders, move and remove files, select multiple private files and watch paths. Browse device files imports a copy of one file.',
+    remaining: 'Earlier grants keep a flat directory. Each view can watch eight paths. Changes can arrive together and watches end when the view closes.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'File picker checks', url: '/capabilities/v0.4.0/tests/#fs' },
       { label: 'Documents and device checks', url: `${releaseSource}/docs/documents.md` },
       { label: 'File operations', url: `${releaseSource}/src/files/documents.ts` },
@@ -372,9 +385,10 @@ export const capabilities: Capability[] = [
   {
     domain: 'count', status: 'partial',
     detail: 'Count public events matching up to four constrained filters on the first configured network relay. Count has its own grant. A napplet can allow estimates or ask for a relay-confirmed exact result.',
-    remaining: 'Broad and private queries are outside the mobile profile. A relay can leave accuracy unspecified, so an exact count may be unavailable even when a comments list opens.',
+    remaining: 'Broad and private queries are excluded. A relay can omit accuracy information. Verify a positive exact count on devices.',
     estimates: [],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Count checks', url: '/capabilities/v0.4.0/tests/#count' },
       { label: 'Release operations', url: `${releaseSource}/docs/nap-support.md#event-counts` },
       { label: 'Count draft', url: `${draftSource}/9353a0c6c02c595f7e65ebd6df3802a7a45fc6bf/naps/NAP-COUNT.md` },
@@ -382,8 +396,8 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'dm', status: 'none',
-    detail: 'No napplet-facing API.',
-    remaining: 'Integrate one encrypted messaging protocol end to end, including history, sending, live delivery, account-isolated storage and relay recovery.',
+    detail: 'Relay supports reviewed kind 4 messages. There is no standalone DM grant.',
+    remaining: 'A separate messaging API with conversation history and relay recovery remains unavailable.',
     estimates: [{ size: 'XL' }],
     references: [
       releaseGrants,
@@ -402,10 +416,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'lists', status: 'partial',
-    detail: 'With Lists and Relay access, a napplet can ask to add one named napplet to the account’s public recommendations. The shell checks the existing list and reviews the change before signing.',
-    remaining: 'Support removals, other list types, multiple entries and private items. The current operation edits only the public napplets curation list.',
+    detail: 'With Relay access, review adding or removing up to 16 public napplet recommendations. Changing private event bookmarks also requires Identity and a local signer.',
+    remaining: 'Other list types and private bookmark reads are unavailable. A concurrent update may require another review.',
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'Private bookmark changes', url: `${releaseSource}/docs/public-identity-data.md#private-bookmark-changes` },
       { label: 'Public recommendations', url: `${releaseSource}/docs/discovery.md#details-and-public-recommendations` },
       { label: 'List operations', url: `${releaseSource}/src/lists/napplet-recommendations.ts` },
       { label: 'Build 3 signing review', url: '/capabilities/v0.3.0/tests/#lists' },
@@ -455,7 +470,7 @@ export const capabilities: Capability[] = [
   {
     domain: 'gamepad', status: 'full',
     detail: 'Read connected controllers through the Gamepad API. Buttons and sticks control the focused napplet. Other subscribers see connection changes and neutral input.',
-    remaining: 'The published build’s emulator checks covered touch input. Controller and focus checks used development builds and browser fixtures.',
+    remaining: 'Touch checks on the signed v0.5.0 APK did not exercise a controller. Controller and focus checks used development builds and browser fixtures.',
     estimates: [],
     references: [
       { label: 'Controller checks', url: '/capabilities/v0.4.0/tests/#gamepad' },
@@ -515,13 +530,14 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'system', status: 'partial',
-    detail: 'Inspect the capabilities, services and scopes visible to this napplet. Storage access adds its own usage, rounded to 4 KiB, and quota. Media reports grant availability.',
-    remaining: 'Relay transport health, event-cache measurements and live media health are unavailable.',
+    detail: 'Check grants, storage usage, selected relay subscriptions, cached profile usage and the number of native players for this session.',
+    remaining: 'Other sessions and output hardware health stay private. Verify populated relay and cache results on devices.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#system' },
       { label: 'Scoped system status', url: `${releaseSource}/docs/system-status.md` },
-      { label: 'System draft', url: `${draftSource}/b896ed2d49e432211d2851633162b5c3071cb9d4/naps/NAP-SYSTEM.md` },
+      { label: 'System draft', url: `${draftSource}/43a112db9d1c22aaa644939a673d126d31fca8a6/naps/NAP-SYSTEM.md` },
       releaseGrants,
       { label: 'Workspace diagnostics', url: `${releaseSource}/src/shell/NappletDiagnostics.tsx` },
     ],
