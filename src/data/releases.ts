@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.6.0',
+    date: '2026-12-14',
+    apk: 'hypergolic-0.6.0-6-arm64.apk',
+    summary: 'Keep listening when you switch napplets or lock your phone. Approve each audio source under the speaker icon, then pause or resume from Home or the lock screen.',
+  },
+  {
     tag: 'v0.5.0',
     date: '2026-12-10',
     apk: 'hypergolic-0.5.0-5-arm64.apk',

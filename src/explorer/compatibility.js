@@ -1,12 +1,12 @@
 import { RELAYS } from './live.js';
 
-// Bounded Explorer observation from all three configured relays on 10 December 2026 at 05:58:25 UTC.
+// Bounded Explorer observation from all three configured relays on 14 December 2026 at 01:16:07 UTC.
 export const referenceSample = Object.freeze({
-  release: 'v0.5.0',
-  matched: 180,
-  total: 190,
+  release: 'v0.6.0',
+  matched: 189,
+  total: 199,
   relays: 3,
-  observedAt: 1796882305,
+  observedAt: 1797210967,
 });
 
 export function selectCompatibilitySample(release, cached, now = Math.floor(Date.now() / 1000)) {
