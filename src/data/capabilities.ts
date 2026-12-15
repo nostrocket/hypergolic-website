@@ -1,5 +1,5 @@
-export const capabilityRelease = 'v0.6.0';
-export const capabilityReviewDate = '2026-12-14';
+export const capabilityRelease = 'v0.6.1';
+export const capabilityReviewDate = '2026-12-15';
 export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
 const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
 
@@ -47,6 +47,7 @@ export const capabilities: Capability[] = [
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#storage' },
     estimates: [],
     references: [
+      { label: 'v0.6.1 checks', url: '/capabilities/v0.6.1/tests/#android' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#android' },
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
       { label: 'Storage operations', url: `${releaseSource}/src/runtime/capability-broker.ts` },
@@ -152,10 +153,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'media', status: 'partial',
-    detail: 'Use a napplet’s foreground player or the shell player. Approved MP3 and AAC/M4A files can play while locked with system controls. Video and live MP3 radio stay in the foreground.',
-    remaining: 'Each source needs approval. Some files download in full before playback. Radio stops at 15 minutes or 32 MiB. Playlists and segmented streams are unavailable.',
+    detail: 'Use a napplet’s foreground player or the shell player. In the shell, you can save supported MP3 and AAC/M4A files for offline listening, change speed, set a sleep timer and use system controls while locked.',
+    remaining: 'Approve each source. Some files download in full before playback. Offline audio has a 256 MiB limit per file and 1 GiB total. Video and live MP3 radio stay in the foreground. Radio stops at 15 minutes or 32 MiB. Playlists and segmented streams are unavailable.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'v0.6.1 checks', url: '/capabilities/v0.6.1/tests/#media' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#audio' },
       { label: 'Release playback profile', url: `${releaseSource}/docs/media-playback.md` },
       { label: 'Media message handling', url: `${releaseSource}/runtime/src/media-wire.ts` },
@@ -203,10 +205,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'resource', status: 'partial',
-    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. Read verified Hashtree files by hash or through a signed mutable root. Supported static SVGs render as PNG.',
-    remaining: 'Owner-only Hashtree roots, directory listings, XML feeds and streaming are unavailable. File size and format limits apply.',
+    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. Read public RSS and Atom feeds up to 2 MiB over HTTPS. Read verified Hashtree files by hash or through a signed mutable root. Supported static SVGs render as PNG.',
+    remaining: 'Feeds must use UTF-8. General XML, owner-only Hashtree roots, directory listings and streaming are unavailable. File size and format limits apply.',
     estimates: [{ size: 'M', scope: 'Resource reads with a Hashtree backend' }],
     references: [
+      { label: 'v0.6.1 checks', url: '/capabilities/v0.6.1/tests/#resource' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#resource' },
       { label: 'Supported schemes', url: `${releaseSource}/src/resources/resource-contract.ts` },

@@ -35,7 +35,7 @@ const summaries = new Map([
   ['outbox', 'A napplet can use people’s relay preferences to find their posts and send new posts to the Nostr relays where readers can find them.'],
   ['pow', 'Proof of work lets a napplet ask your device to spend computing time on a Nostr event before publishing it. Relays can check the proof when filtering spam.'],
   ['relay', 'Nostr relays carry posts and other events. A napplet can ask the shell to read from a relay or send an event to it.'],
-  ['resource', 'A napplet can ask the shell to fetch content it needs, such as an image to show in a post.'],
+  ['resource', 'A napplet can ask the shell to fetch a file, such as an image or a public RSS or Atom feed.'],
   ['serial', 'A napplet can send and receive data through a serial connection to hardware, such as a measuring instrument.'],
   ['shell', 'A napplet can check which features and services the app hosting it makes available.'],
   ['soulseek', 'A napplet can search for files shared by people on the Soulseek network and manage downloads.'],

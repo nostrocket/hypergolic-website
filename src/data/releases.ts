@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.6.1',
+    date: '2026-12-15',
+    apk: 'hypergolic-0.6.1-7-arm64.apk',
+    summary: 'Save audio for offline listening, change the speed or set a sleep timer. Use the camera icon to review video requests.',
+  },
+  {
     tag: 'v0.6.0',
     date: '2026-12-14',
     apk: 'hypergolic-0.6.0-6-arm64.apk',
