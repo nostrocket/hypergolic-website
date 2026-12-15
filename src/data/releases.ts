@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.6.2',
+    date: '2026-12-15',
+    apk: 'hypergolic-0.6.2-8-arm64.apk',
+    summary: 'Compatible napplets can now offer playback speed, sleep timers and offline downloads. Approve up to four audio tracks at once to keep listening with your phone locked.',
+  },
+  {
     tag: 'v0.6.1',
     date: '2026-12-15',
     apk: 'hypergolic-0.6.1-7-arm64.apk',

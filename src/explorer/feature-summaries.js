@@ -25,7 +25,7 @@ const summaries = new Map([
   ['lists', 'A napplet can work with lists on your Nostr account, such as a collection of napplets you recommend.'],
   ['llm', 'A large language model (LLM) generates text in response to a prompt. A napplet could use the model you choose to summarise an article or draft a reply.'],
   ['location', 'A napplet can ask for your device’s location, for example to place you on a map.'],
-  ['media', 'A napplet can use its own player or ask the shell to play audio or video and show playback controls.'],
+  ['media', 'A napplet can use its own player or ask the shell to play audio or video. Compatible napplets can also request offline audio and continuous playback.'],
   ['mesh', 'This withdrawn proposal described how devices in a trusted circle could pass messages from one peer to the next for a limited number of steps.'],
   ['motion', 'A napplet can read movement sensors on your device, for example to detect when you tilt your phone.'],
   ['navigation', 'The shell keeps track of places you visit inside a napplet so you can move back and forward between them.'],

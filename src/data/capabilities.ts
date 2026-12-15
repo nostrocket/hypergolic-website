@@ -1,4 +1,4 @@
-export const capabilityRelease = 'v0.6.1';
+export const capabilityRelease = 'v0.6.2';
 export const capabilityReviewDate = '2026-12-15';
 export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
 const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
@@ -153,10 +153,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'media', status: 'partial',
-    detail: 'Use a napplet’s foreground player or the shell player. In the shell, you can save supported MP3 and AAC/M4A files for offline listening, change speed, set a sleep timer and use system controls while locked.',
-    remaining: 'Approve each source. Some files download in full before playback. Offline audio has a 256 MiB limit per file and 1 GiB total. Video and live MP3 radio stay in the foreground. Radio stops at 15 minutes or 32 MiB. Playlists and segmented streams are unavailable.',
+    detail: 'Play audio or video in a napplet or the shell. With background audio access, compatible napplets can ask Hypergolic to change speed, set a sleep timer, save audio offline or play up to four approved tracks in order while locked.',
+    remaining: 'The optional Hypergolic listening extension covers recorded MP3 and AAC/M4A audio. Changing the list requires fresh approval. Offline storage allows 256 MiB per file and 1 GiB total. Video and live MP3 radio stay in the foreground. Radio stops at 15 minutes or 32 MiB. Segmented streams are unavailable.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'v0.6.2 checks', url: '/capabilities/v0.6.2/tests/#media' },
       { label: 'v0.6.1 checks', url: '/capabilities/v0.6.1/tests/#media' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#audio' },
       { label: 'Release playback profile', url: `${releaseSource}/docs/media-playback.md` },
