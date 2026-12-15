@@ -19,7 +19,7 @@ The signed APK checks covered 28 ARM64 libraries. They did not exercise an exter
 
 On a [development build](https://github.com/nostrocket/hypergolic/commit/78a10708b2fcd49854c334607513419501089972), an Android phone played a saved episode offline for 30 minutes with the screen locked. A listener confirmed clear speech at the start and end. The lock-screen controls paused playback, rewound 15 seconds, resumed and stopped it.
 
-On the iPhone, a tester reopened the app offline and resumed a saved episode at the expected position. On both phones, listeners heard clear speech at 1.5× and confirmed that disconnecting headphones paused playback without switching to the speaker.
+On the iPhone, a tester reopened the app offline and resumed a saved episode at the expected position. On both phones, the tester heard clear speech at 1.5× and confirmed that disconnecting headphones paused playback without switching to the speaker.
 
 These phone checks used development builds. In the [release player](https://github.com/nostrocket/hypergolic/blob/v0.6.1/docs/media-playback.md), choose **Save offline** before Play for supported audio. The speaker menu offers speed and sleep timer controls.
 
