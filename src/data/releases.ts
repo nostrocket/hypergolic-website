@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.7.0',
+    date: '2026-12-17',
+    apk: 'hypergolic-0.7.0-9-arm64.apk',
+    summary: 'Review updates from the small icon on a pinned napplet. Choose which napplet opens a profile or handles another task in Settings.',
+  },
+  {
     tag: 'v0.6.2',
     date: '2026-12-15',
     apk: 'hypergolic-0.6.2-8-arm64.apk',

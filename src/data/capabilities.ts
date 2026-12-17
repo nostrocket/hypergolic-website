@@ -1,5 +1,5 @@
-export const capabilityRelease = 'v0.6.2';
-export const capabilityReviewDate = '2026-12-15';
+export const capabilityRelease = 'v0.7.0';
+export const capabilityReviewDate = '2026-12-17';
 export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
 const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
 
@@ -47,11 +47,12 @@ export const capabilities: Capability[] = [
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#storage' },
     estimates: [],
     references: [
+      { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#android' },
       { label: 'v0.6.1 checks', url: '/capabilities/v0.6.1/tests/#android' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#android' },
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
       { label: 'Storage operations', url: `${releaseSource}/src/runtime/capability-broker.ts` },
-      { label: 'Storage draft', url: `${draftSource}/f71e84ebca7474db260346cbfc2d88f41b4e421e/naps/NAP-STORAGE.md` },
+      { label: 'Storage draft', url: `${draftSource}/4f4cf0ca7ecbd24c284a5d63bcd85e3de6af37ca/naps/NAP-STORAGE.md` },
     ],
   },
   {
@@ -95,6 +96,7 @@ export const capabilities: Capability[] = [
     remaining: 'Bookmarks expose public entries only. Verify revocation on both phones.',
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#android' },
       { label: 'Release identity coverage', url: `${releaseSource}/docs/public-identity-data.md` },
       { label: 'Identity reads', url: `${releaseSource}/src/identity/identity-projection.ts` },
       { label: 'Identity draft', url: `${draftSource}/005a70fd3e3f80f8221219c298c3a74170735b82/naps/NAP-IDENTITY.md` },
@@ -111,15 +113,16 @@ export const capabilities: Capability[] = [
       { label: 'Topic and channel tests', url: `${releaseSource}/tests/routing/inc.test.ts` },
       { label: 'Release routing', url: `${releaseSource}/docs/intent-inc.md` },
       { label: 'Channel routing', url: `${releaseSource}/src/routing/routing-broker.ts` },
-      { label: 'INC draft', url: `${draftSource}/377bf939c6c906817084b43dd21d424de646dbc2/naps/NAP-INC.md` },
+      { label: 'INC draft', url: `${draftSource}/005a70fd3e3f80f8221219c298c3a74170735b82/naps/NAP-INC.md` },
     ],
   },
   {
     domain: 'intent', status: 'partial',
-    detail: 'Send a request to an installed handler. A saved default takes priority over a recommendation. You can choose another compatible handler during review.',
-    remaining: 'Recommendations cannot install handlers. Check fallback with multiple installed handlers on both phones.',
+    detail: 'Ask a compatible napplet to handle a task. Choose or clear a default for each account in Settings → Default Napplets. Access and sharing still require review.',
+    remaining: 'A published napplet must advertise the requested action and parameters. Verify switching between independent handlers on both phones.',
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#default-napplets-and-relay-recovery' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Release routing', url: `${releaseSource}/docs/intent-inc.md` },
       { label: 'Manifest selection', url: `${releaseSource}/src/napplets/verified-artifact.ts` },
@@ -146,6 +149,7 @@ export const capabilities: Capability[] = [
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#link' },
     estimates: [{ size: 'XS' }],
     references: [
+      { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#android' },
       { label: 'Release link policy', url: `${releaseSource}/docs/external-links.md` },
       { label: 'Link request handling', url: `${releaseSource}/runtime/src/link-adapter.ts` },
       { label: 'Link draft', url: `${draftSource}/100e5c939ae6b1ea82cc58587c6da45a1cf8a760/naps/NAP-LINK.md` },
@@ -157,6 +161,7 @@ export const capabilities: Capability[] = [
     remaining: 'The optional Hypergolic listening extension covers recorded MP3 and AAC/M4A audio. Changing the list requires fresh approval. Offline storage allows 256 MiB per file and 1 GiB total. Video and live MP3 radio stay in the foreground. Radio stops at 15 minutes or 32 MiB. Segmented streams are unavailable.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#media' },
       { label: 'v0.6.2 checks', url: '/capabilities/v0.6.2/tests/#media' },
       { label: 'v0.6.1 checks', url: '/capabilities/v0.6.1/tests/#media' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#audio' },
@@ -174,7 +179,7 @@ export const capabilities: Capability[] = [
     references: [
       { label: 'Release behavior', url: `${releaseSource}/docs/notifications-configuration.md` },
       { label: 'Notification centre', url: `${releaseSource}/src/shell/Notifications.tsx` },
-      { label: 'Notify draft', url: `${draftSource}/e14f5c9d6a6dd2a69ccf79668c4a3c1e955e1ac9/naps/NAP-NOTIFY.md` },
+      { label: 'Notify draft', url: `${draftSource}/67877ef6c31ec8acee3125c1d8b4c781010e37dc/naps/NAP-NOTIFY.md` },
     ],
   },
   {
@@ -194,10 +199,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'relay', status: 'partial',
-    detail: 'Query or subscribe with up to four filters. Review publication of public events or encrypted kind 4 messages. Recipient reads require separate permission and a private connection to the shell.',
+    detail: 'Query or subscribe with up to four filters. Live feeds can reconnect and report possible gaps. Review publication of public events or encrypted kind 4 messages. Recipient reads require separate permission and a private connection to the shell.',
     remaining: 'Encrypted messages support one recipient and a local signer using NIP-44 or NIP-04. Verify both directions with independent relays.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#default-napplets-and-relay-recovery' },
       { label: 'Encrypted messages', url: `${releaseSource}/docs/relay-subscriptions.md#encrypted-relay-messages` },
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
       { label: 'Subscription delivery', url: `${releaseSource}/src/network/relay-subscriptions.ts` },
@@ -241,7 +247,7 @@ export const capabilities: Capability[] = [
     estimates: [{ size: 'XS' }],
     references: [
       { label: 'Theme service', url: `${releaseSource}/runtime/src/shell-theme.ts` },
-      { label: 'Theme draft', url: `${draftSource}/5ac0490461ca6fec2f0d2e45b4835cf9bc08de24/naps/NAP-THEME.md` },
+      { label: 'Theme draft', url: `${draftSource}/005a70fd3e3f80f8221219c298c3a74170735b82/naps/NAP-THEME.md` },
     ],
   },
   {
@@ -254,19 +260,19 @@ export const capabilities: Capability[] = [
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#bluetooth' },
       { label: 'Release upload workflow', url: `${releaseSource}/docs/upload-access.md` },
       { label: 'Upload completion', url: `${releaseSource}/src/uploads/upload-service.ts` },
-      { label: 'Upload draft', url: `${draftSource}/a7cc17463cbf5d9cb87884b31071bc4fc826034c/naps/NAP-UPLOAD.md` },
+      { label: 'Upload draft', url: `${draftSource}/f5cc981e527e2cc1572793a7a6e5082e5271ac49/naps/NAP-UPLOAD.md` },
     ],
   },
   {
     domain: 'neighbor', status: 'partial',
-    detail: 'See the neighborhoods you carry and which peers are reachable. Pair nearby phones and approve invitations by QR or NFC. Relay, Outbox, Resource and Upload each need their own grant for exchanging events or files.',
+    detail: 'Check which peers are reachable. Approve invitations by QR or NFC and review shared napplet updates offline. Exchanging events or files requires separate Relay, Outbox, Resource or Upload access.',
     remaining: 'Bluetooth discovery runs in the foreground and requires Android 12 or later on Android. Outbox reads from neighborhood addresses omit full-text search.',
     estimates: [],
     references: [
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#bluetooth' },
       { label: 'Nearby checks', url: '/capabilities/v0.4.0/tests/#neighbor' },
       { label: 'Release operations', url: `${releaseSource}/docs/nap-support.md#neighbor` },
-      { label: 'Neighbor draft', url: `${draftSource}/7b81774ae8d0ab5c8dc66778d5fe0aae3b4005c3/naps/NAP-NEIGHBOR.md` },
+      { label: 'Neighbor draft', url: `${draftSource}/e17ceb62a74f6bbbc29b80cce014ddaee9fb9b6b/naps/NAP-NEIGHBOR.md` },
     ],
   },
   {

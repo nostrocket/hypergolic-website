@@ -19,7 +19,7 @@ const summaries = new Map([
   ['hashtree', 'A napplet can work with collections of files arranged in a tree. Each part has a fingerprint so the napplet can check that it received the right contents.'],
   ['identity', 'A napplet can read information about your active Nostr account, such as your profile and the people you follow.'],
   ['inc', 'Inter-napplet communication lets running napplets exchange messages, including two open copies of the same napplet.'],
-  ['intent', 'One napplet can hand a task to another. For example, it can ask the shell to find a napplet that knows how to open a particular kind of content.'],
+  ['intent', 'One napplet can ask another to handle a task, such as opening a profile. Choose your preferred napplet for each task in Settings.'],
   ['keys', 'A napplet can define keyboard shortcuts for its actions and pass unused key combinations back to the shell.'],
   ['link', 'A napplet can ask the shell to open a link, such as an article in your browser or another napplet in Hypergolic.'],
   ['lists', 'A napplet can work with lists on your Nostr account, such as a collection of napplets you recommend.'],
