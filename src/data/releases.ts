@@ -1,6 +1,12 @@
 // Public Android releases, newest first. Use the exact asset name from GitHub.
 export const releases = [
   {
+    tag: 'v0.7.1',
+    date: '2026-12-18',
+    apk: 'hypergolic-0.7.1-10-arm64.apk',
+    summary: 'Review changes to public mute lists, follow sets and starter packs in compatible napplets. Use the speaker controls to pause at the end of a chapter in supported MP3s.',
+  },
+  {
     tag: 'v0.7.0',
     date: '2026-12-17',
     apk: 'hypergolic-0.7.0-9-arm64.apk',
