@@ -1,5 +1,5 @@
 export const capabilityRelease = 'v0.7.1';
-export const capabilityReviewDate = '2026-12-18';
+export const capabilityReviewDate = '2026-12-19';
 export const releaseSource = `https://github.com/nostrocket/hypergolic/blob/${capabilityRelease}`;
 const releaseGrants = { label: 'Release grants', url: `${releaseSource}/src/runtime/capability-protocol.ts` };
 
@@ -43,7 +43,7 @@ export const capabilities: Capability[] = [
   {
     domain: 'storage', status: 'full',
     detail: 'Read, write, remove and list values in shared or per-instance storage. Each account, publisher and napplet version has its own storage. Each namespace allows 256 keys and 1 MiB in total, with up to 512 KiB per value.',
-    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    remaining: 'The linked phone tests cover v0.2.0. Verification on this release is pending.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#storage' },
     estimates: [],
     references: [
@@ -59,8 +59,8 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'common', status: 'full',
-    detail: 'All eight operations, including NIP-19 conversion, profile and follow reads, follow changes, reactions and reports. Social writes require approval. Reviewed follow replacements allow up to 960 KiB per signed frame. Reactions and reports keep the 8 KiB limit.',
-    remaining: 'A readable follow list can still be too large to replace. Repeat the linked device checks with a large real account.',
+    detail: 'Convert NIP-19 identifiers, look up profiles, read and edit follows, react and report. Profile reads need Relay or Outbox. Follows need Identity. Social writes need approval, Identity and either Relay or Outbox.',
+    remaining: 'Follow replacements allow 960 KiB per signed frame. Reactions and reports allow 8 KiB. A readable follow list can still be too large to replace.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#common' },
     estimates: [{ size: 'S' }],
     references: [
@@ -72,10 +72,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'config', status: 'partial',
-    detail: 'Register settings, edit them in the shell and subscribe to changes. Settings follow the account and verified napplet version across restarts.',
-    remaining: 'Schemas allow four object levels within 32 KiB and 2,048 nodes. Check repeated edits and retries on devices.',
+    detail: 'Register settings, open the shell editor and subscribe to changes. Saved choices override new defaults for the same account and verified napplet version.',
+    remaining: 'Some valid schemas exceed the limits of 128 properties or 64 choices per field. Schemas also have a four-level depth limit, 32 KiB and 2,048 JSON nodes.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Schema checks', url: `${releaseSource}/tests/presentation/config-schema.test.ts` },
       { label: 'Release behavior', url: `${releaseSource}/docs/notifications-configuration.md` },
       { label: 'Schema validation', url: `${releaseSource}/src/presentation/config-schema.ts` },
       { label: 'Config draft', url: `${draftSource}/bed9cb5b1e7c9b5babee8870aa18b12949af1d62/naps/NAP-CONFIG.md` },
@@ -83,10 +84,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'cvm', status: 'partial',
-    detail: 'Renew access to discover providers and look up tool descriptions on configured relays. Review each encrypted request to a free tool. Earlier grants still support direct calls.',
-    remaining: 'Check live providers on both platforms. Calls require the foreground and time out after two minutes. Paid tools are unavailable.',
+    detail: 'Discover providers, look up tools, read resources and review encrypted calls to free tools. Renew earlier grants to use the directory.',
+    remaining: 'Calls need the app in the foreground and time out after two minutes. Sessions close when the operation finishes. Paid calls and persistent provider subscriptions are unavailable.',
     estimates: [{ size: 'S', scope: 'Free-provider profile' }, { size: 'XXL', tokens: '900k–2M', scope: 'Broader paid ecosystem' }],
     references: [
+      { label: 'Request limits', url: `${releaseSource}/src/cvm/cvm-contract.ts` },
       { label: 'Provider directory', url: `${releaseSource}/docs/cvm.md#selected-behavior` },
       { label: 'Pre-release Android provider tests', url: `${releaseSource}/docs/cvm.md#published-provider-checks` },
       { label: 'CVM request dispatch', url: `${releaseSource}/src/cvm/cvm-session.ts` },
@@ -94,11 +96,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'identity', status: 'partial',
-    detail: 'Read a public key, profile, relay preferences, follows, badges and approved lists. Blocked accounts and received zap receipts require separate approval. Anonymous receipts hide the sender’s key and message.',
-    remaining: 'Bookmarks expose public entries only. Verify revocation on both phones.',
+    domain: 'identity', status: 'full',
+    detail: 'Read the connected signer’s public key and get notified when it changes. Look up the account’s profile, relays, follows, badges, mutes, blocks, lists and received zap receipts.',
+    remaining: 'Sensitive reads need separate approval. Bookmarks expose public entries only. Anonymous receipts hide the sender’s key and message. Disconnecting the signer clears the key.',
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'Identity change checks', url: `${releaseSource}/tests/native/identity-data/ShellUserProof.kt` },
       { label: 'v0.7.1 checks', url: '/capabilities/v0.7.1/tests/#replies-and-readers' },
       { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#android' },
       { label: 'Release identity coverage', url: `${releaseSource}/docs/public-identity-data.md` },
@@ -109,7 +112,7 @@ export const capabilities: Capability[] = [
   {
     domain: 'inc', status: 'full',
     detail: 'Send approved messages on exact topics such as napplet:ping, or open a channel to a running view. Each subscription has its own handle, even when two use the same callback.',
-    remaining: 'Repeat the foreground routing and channel lifecycle journeys on production devices. Channels close when the shell enters the background.',
+    remaining: 'Channels close when Hypergolic enters the background. Routing and channel checks on production devices are pending.',
     estimates: [{ size: 'S' }],
     references: [
       { label: 'Topic validation', url: `${releaseSource}/src/routing/routing-contract.ts` },
@@ -121,11 +124,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'intent', status: 'partial',
-    detail: 'Ask a compatible napplet to handle a task. Choose or clear a default for each account in Settings → Default Napplets. Access and sharing still require review.',
-    remaining: 'A published napplet must advertise the requested action and parameters. Verify switching between independent handlers on both phones.',
+    domain: 'intent', status: 'full',
+    detail: 'Find installed napplets and ask one to open a profile, display a note or handle another task. Set or clear a default per account in Settings → Default Napplets.',
+    remaining: 'The handler must advertise the matching task. Opening a closed handler requires focus. Sharing still needs approval, and a recommendation never installs a napplet automatically.',
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'Handler selection', url: `${releaseSource}/src/routing/intent-selection.ts` },
       { label: 'v0.7.1 checks', url: '/capabilities/v0.7.1/tests/#replies-and-readers' },
       { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#default-napplets-and-relay-recovery' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
@@ -136,10 +140,11 @@ export const capabilities: Capability[] = [
   },
   {
     domain: 'keys', status: 'partial',
-    detail: 'Register up to 32 shortcuts per view. Hypergolic reserves each binding across open views and forwards eligible keys to the focused napplet.',
-    remaining: 'Text fields and editors keep their own input. Verify shortcuts with physical keyboards on both platforms.',
+    detail: 'Register up to 32 actions per view. Hypergolic reserves each shortcut across open views. A second action requesting the same shortcut stays unbound.',
+    remaining: 'Shortcuts can use a single letter, digit, Space or arrow key. Modifier combinations stay unbound. Editors keep their own input.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Binding rules', url: `${releaseSource}/runtime/src/keys-adapter.ts` },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#keyboard' },
       { label: 'Release key policy', url: `${releaseSource}/docs/capability-contract.md` },
@@ -150,7 +155,7 @@ export const capabilities: Capability[] = [
   {
     domain: 'link', status: 'full',
     detail: 'Open an approved HTTPS link or a verified named napplet. Discover explains failed opens. After you decline a napplet’s request, later requests from it wait for you to tap Review request.',
-    remaining: 'Verify HTTPS handoff and named-link review against each supported device handler.',
+    remaining: 'HTTPS handoff depends on the device’s installed handlers. Other link types are unavailable.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#link' },
     estimates: [{ size: 'XS' }],
     references: [
@@ -161,11 +166,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'media', status: 'partial',
-    detail: 'Play audio or video in a napplet or the shell. With background audio access, compatible napplets can offer speed controls, sleep timers, offline saves and up to four approved tracks while locked. The shell also offers End of chapter for MP3s with supported embedded times.',
-    remaining: 'The optional Hypergolic listening extension covers recorded MP3 and AAC/M4A audio. Changing the list requires fresh approval. Offline storage allows 256 MiB per file and 1 GiB total. Video and live MP3 radio stay in the foreground. Radio stops at 15 minutes or 32 MiB. Segmented streams are unavailable.',
+    domain: 'media', status: 'full',
+    detail: 'Use a napplet’s own foreground player or ask Hypergolic to play an approved HTTPS source. Both support playback controls, status updates, audio focus and session shutdown. Recorded MP3 and AAC/M4A audio can continue while locked.',
+    remaining: 'MP4 video and live MP3 radio stay in the foreground. Radio stops at 15 minutes or 32 MiB. Segmented streams are unavailable. Hypergolic’s optional listening extension adds speed controls, sleep timers, offline saves and up to four approved tracks. Changing the list needs fresh approval. Saves allow 256 MiB per file and 1 GiB total. End of chapter works with supported MP3 chapter times.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'Playback and session tests', url: `${releaseSource}/runtime/tests/finite-media.spec.ts` },
       { label: 'v0.7.1 checks', url: '/capabilities/v0.7.1/tests/#listening' },
       { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#media' },
       { label: 'v0.6.2 checks', url: '/capabilities/v0.6.2/tests/#media' },
@@ -179,7 +185,7 @@ export const capabilities: Capability[] = [
   {
     domain: 'notify', status: 'full',
     detail: 'In-app notifications with channel permissions, badges, action buttons, body clicks and dismissals.',
-    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    remaining: 'The linked phone tests cover v0.2.0. Verification on this release is pending.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#notify' },
     estimates: [{ size: 'S' }],
     references: [
@@ -189,17 +195,18 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'outbox', status: 'partial',
-    detail: 'Query with up to 32 filters or subscribe with up to five. After approval, the shell can retry the same signed event at public relays that have yet to confirm delivery. A napplet can check a public reply against the original inboxes after an interruption.',
-    remaining: 'Retries require the same account, version and grant in the foreground. A missing acknowledgement can leave delivery uncertain. Repeat live delivery on the signed APK.',
+    domain: 'outbox', status: 'full',
+    detail: 'Look up relay preferences, fetch an event by ID, query with up to 32 filters or subscribe with up to five. After approval, Hypergolic signs once and sends the same event to the selected relays and required inboxes.',
+    remaining: 'Retries target unconfirmed public destinations with the same account, version and grant in the foreground. A missing acknowledgement can leave delivery uncertain. A napplet can check a public reply against its original inboxes.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'Publication routing tests', url: `${releaseSource}/tests/outbox/publication-plan.test.ts` },
       { label: 'v0.7.1 checks', url: '/capabilities/v0.7.1/tests/#replies-and-readers' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#delivery' },
       { label: 'Delivery retries', url: `${releaseSource}/docs/outbox-routing.md#internal-delivery-journal` },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#outbox' },
       { label: 'Build 3 public reads', url: '/capabilities/v0.3.0/tests/#outbox' },
-      { label: 'Release routing and divergence', url: `${releaseSource}/docs/outbox-routing.md` },
+      { label: 'Release routing', url: `${releaseSource}/docs/outbox-routing.md` },
       { label: 'Publication plan', url: `${releaseSource}/src/outbox/publication-plan.ts` },
       { label: 'Outbox draft', url: `${draftSource}/8865f73d52a4864afee145f28d26520476273927/naps/NAP-OUTBOX.md` },
     ],
@@ -207,9 +214,10 @@ export const capabilities: Capability[] = [
   {
     domain: 'relay', status: 'partial',
     detail: 'Query or subscribe with up to four filters. Live feeds can reconnect and report possible gaps. Review publication of public events or encrypted kind 4 messages. Recipient reads require separate permission and a private connection to the shell.',
-    remaining: 'Encrypted messages support one recipient and a local signer using NIP-44 or NIP-04. Verify both directions with independent relays.',
+    remaining: 'Encrypted publication and reads cover kind 4 messages with one recipient and a local signer using NIP-44 or NIP-04. Private reads require separate kind 4 filters. Mixed public and private feeds are unavailable.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'Private message checks', url: `${releaseSource}/tools/conformance/relay.mjs` },
       { label: 'v0.7.0 checks', url: '/capabilities/v0.7.0/tests/#default-napplets-and-relay-recovery' },
       { label: 'Encrypted messages', url: `${releaseSource}/docs/relay-subscriptions.md#encrypted-relay-messages` },
       { label: 'Release contract', url: `${releaseSource}/docs/capability-contract.md` },
@@ -218,11 +226,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'resource', status: 'partial',
-    detail: 'Fetch complete files from HTTPS, Blossom, one-hop Nostr references and data URLs. RSS and Atom reads check the latest feed over HTTPS and return the original bytes up to 2 MiB. Read verified Hashtree files by hash or signed mutable root. Supported static SVGs render as PNG.',
-    remaining: 'Feeds must use UTF-8. Redirect destinations stay private. General XML, owner-only Hashtree roots, directory listings and streaming are unavailable. File size and format limits apply.',
+    domain: 'resource', status: 'full',
+    detail: 'Inspect supported schemes, fetch a file or an ordered batch and cancel pending reads. Sources include HTTPS, Blossom, data URLs, one-hop Nostr events and verified Hashtree files by hash or signed root. Static SVGs render as PNG when supported.',
+    remaining: 'Up to eight URLs per batch and 10 MiB per file. UTF-8 RSS and Atom feeds allow 2 MiB. Redirect destinations stay private. Owner-only Hashtree roots are blocked. Reads return complete files, without streaming or directory listings.',
     estimates: [{ size: 'M', scope: 'Resource reads with a Hashtree backend' }],
     references: [
+      { label: 'Batch and encoding tests', url: `${releaseSource}/tests/network/resource-transfer.test.ts` },
       { label: 'v0.7.1 checks', url: '/capabilities/v0.7.1/tests/#listening' },
       { label: 'v0.6.1 checks', url: '/capabilities/v0.6.1/tests/#resource' },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
@@ -234,11 +243,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'shell', status: 'partial',
-    detail: 'Modern napplets can discover available capabilities and call granted operations before the first ready message. The shell then supplies a scoped environment snapshot.',
+    domain: 'shell', status: 'full',
+    detail: 'Modern napplets can discover available domains and use them immediately. Each gets one snapshot of its own capabilities and services, also available to late listeners.',
     remaining: 'The older read-only bridge has no Shell domain. Legacy window messages still require a handshake.',
     estimates: [{ size: 'XS' }],
     references: [
+      { label: 'Readiness contract', url: `${releaseSource}/docs/capability-contract.md#shell-readiness` },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Early discovery checks', url: `${releaseSource}/tools/conformance/host.mjs` },
       { label: 'Published guest transports', url: `${releaseSource}/docs/published-open.md#guest-transport` },
@@ -250,7 +260,7 @@ export const capabilities: Capability[] = [
   {
     domain: 'theme', status: 'full',
     detail: 'Supplies background, text and primary colours and broadcasts changes when the system switches appearance.',
-    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    remaining: 'The linked phone tests cover v0.2.0. Verification on this release is pending.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#theme' },
     estimates: [{ size: 'XS' }],
     references: [
@@ -261,7 +271,7 @@ export const capabilities: Capability[] = [
   {
     domain: 'upload', status: 'full',
     detail: 'Select one file even when a napplet offers multiple selection. Approve a Blossom upload, follow progress and receive its URL, SHA-256, size and media type.',
-    remaining: 'Repeat the linked v0.2.0 device cases on this release.',
+    remaining: 'The linked phone tests cover v0.2.0. Verification on this release is pending.',
     verification: { release: 'v0.2.0', platforms: testedPhones, evidence: '/capabilities/v0.2.0/tests/#upload' },
     estimates: [{ size: 'M' }],
     references: [
@@ -272,11 +282,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'neighbor', status: 'partial',
-    detail: 'Check which peers are reachable. Approve invitations by QR or NFC and review shared napplet updates offline. Exchanging events or files requires separate Relay, Outbox, Resource or Upload access.',
-    remaining: 'Bluetooth discovery runs in the foreground and requires Android 12 or later on Android. Outbox reads from neighborhood addresses omit full-text search.',
+    domain: 'neighbor', status: 'full',
+    detail: 'Create or leave a neighborhood, check reachable peers, invite others, mute authors and control sharing. Approve invitations by QR or NFC and review shared napplet updates offline.',
+    remaining: 'Bluetooth discovery runs in the foreground and needs Android 12 or later on Android. Events and files need separate Relay, Outbox, Resource or Upload access. Neighborhood Outbox reads omit full-text search.',
     estimates: [],
     references: [
+      { label: 'Sharing withdrawal tests', url: `${releaseSource}/tests/runtime/neighbor-peer-content.test.ts` },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#bluetooth' },
       { label: 'Nearby checks', url: '/capabilities/v0.4.0/tests/#neighbor' },
       { label: 'Release operations', url: `${releaseSource}/docs/nap-support.md#neighbor` },
@@ -336,16 +347,17 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'fs', status: 'partial',
-    detail: 'After renewed access, create private folders, move and remove files, select multiple private files and watch paths. Browse device files imports a copy of one file.',
-    remaining: 'Earlier grants keep a flat directory. Each view can watch eight paths. Changes can arrive together and watches end when the view closes.',
+    domain: 'fs', status: 'full',
+    detail: 'Read and write private files, create folders, move and remove entries, choose files or folders and watch for changes. Browse device files imports a copy of one file.',
+    remaining: 'Renew older flat-directory grants to use folders. Each account and napplet gets 8 MiB for up to 128 files and folders, with 2 MiB per file. Each view can watch eight paths. Changes can arrive together.',
     estimates: [{ size: 'L' }],
     references: [
+      { label: 'File and folder tests', url: `${releaseSource}/tests/storage/documents.test.ts` },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'File picker checks', url: '/capabilities/v0.4.0/tests/#fs' },
       { label: 'Documents and device checks', url: `${releaseSource}/docs/documents.md` },
       { label: 'File operations', url: `${releaseSource}/src/files/documents.ts` },
-      { label: 'File System draft', url: `${draftSource}/bd1b9e912f05203bf38f7a1b04f920744fe6d625/naps/NAP-FS.md` },
+      { label: 'File System draft', url: `https://github.com/hzrd149/naps/blob/bd1b9e912f05203bf38f7a1b04f920744fe6d625/naps/NAP-FS.md` },
     ],
   },
   {
@@ -401,11 +413,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'count', status: 'partial',
-    detail: 'Count public events matching up to four constrained filters on the first configured network relay. Count has its own grant. A napplet can allow estimates or ask for a relay-confirmed exact result.',
-    remaining: 'Broad and private queries are excluded. A relay can omit accuracy information. Verify a positive exact count on devices.',
+    domain: 'count', status: 'full',
+    detail: 'Count public events matching any of up to four filters on the first configured network relay. Count works without Relay access. Ask for an exact count or allow an estimate.',
+    remaining: 'Each filter needs public event kinds and an author, event ID or tag. Broad and private queries are excluded. An exact request fails if the relay cannot confirm accuracy.',
     estimates: [],
     references: [
+      { label: 'Exact and estimated counts', url: `${releaseSource}/docs/conformance.md#count` },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Count checks', url: '/capabilities/v0.4.0/tests/#count' },
       { label: 'Release operations', url: `${releaseSource}/docs/nap-support.md#event-counts` },
@@ -435,9 +448,10 @@ export const capabilities: Capability[] = [
   {
     domain: 'lists', status: 'partial',
     detail: 'With Relay access, review changes to up to 16 napplet recommendations. Add or remove up to 16 public members of a mute list, follow set or starter pack with Relay, Identity and a compatible signer. Private bookmark changes require Relay, Identity and a local signer.',
-    remaining: 'Review Lists access again after updating. Private bookmark reads and encrypted membership changes remain unavailable. Conflicting edits can require a fresh review.',
+    remaining: 'Removing a member requires explicit public visibility. Removing both public and private entries in one request is unavailable. Private bookmark changes need explicit private visibility. Conflicting edits can require a fresh review.',
     estimates: [{ size: 'M' }],
     references: [
+      { label: 'Supported changes', url: `${releaseSource}/src/lists/bookmarks-contract.ts` },
       { label: 'v0.7.1 checks', url: '/capabilities/v0.7.1/tests/#follows-and-lists' },
       { label: 'Public list members', url: `${releaseSource}/docs/public-identity-data.md#public-list-membership` },
       { label: 'Private bookmark changes', url: `${releaseSource}/docs/public-identity-data.md#private-bookmark-changes` },
@@ -549,11 +563,12 @@ export const capabilities: Capability[] = [
     ],
   },
   {
-    domain: 'system', status: 'partial',
-    detail: 'Check grants, storage usage, selected relay subscriptions, cached profile usage and the number of native players for this session.',
-    remaining: 'Other sessions and output hardware health stay private. Verify populated relay and cache results on devices.',
+    domain: 'system', status: 'full',
+    detail: 'Use eight read-only queries to check grants, services, relay subscriptions, profile cache usage, active media sessions, storage usage and available scopes.',
+    remaining: 'Results cover the caller’s own grants and activity. Cache usage appears after a profile read. Storage and cache sizes round up to 4 KiB. Other sessions and output hardware health stay private.',
     estimates: [{ size: 'S' }],
     references: [
+      { label: 'All eight queries and revocation', url: `${releaseSource}/tests/runtime/system-snapshot.test.ts` },
       { label: 'v0.6.0 checks', url: '/capabilities/v0.6.0/tests/#runtime' },
       { label: 'Build 5 checks', url: '/capabilities/v0.5.0/tests/#system' },
       { label: 'Scoped system status', url: `${releaseSource}/docs/system-status.md` },
@@ -604,3 +619,7 @@ export const capabilities: Capability[] = [
     ],
   },
 ];
+
+export function auditedDraft({ domain, references }: Capability) {
+  return references.find(({ url }) => url.endsWith(`/naps/NAP-${domain.toUpperCase()}.md`))?.url;
+}

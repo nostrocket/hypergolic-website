@@ -20,7 +20,7 @@ const filterOptions = [
 
   <section id="capabilities" aria-label="Capability support by domain">
     <p class="cap-legend">In {capabilityRelease}, compatible napplets can ask you to review changes to public mute lists, follow sets and starter packs. <a class="text-link" href={`/capabilities/${capabilityRelease}/tests/`}>Read the release checks</a> or see <a class="text-link" href="/compatibility/">individual napplet test results</a>.</p>
-    <p class="cap-legend">Full support means the release implements the required behavior in the cited draft. Partial support covers the operations named in the table. A checked badge shows which version and devices passed the linked test.</p>
+    <p class="cap-legend">Full support means the release implements the required behavior in the cited draft. The draft can allow limits on formats, permissions or size. Partial support means only part of the draft is implemented. A checked badge identifies the version and devices tested.</p>
     <details class="cap-method">
       <summary>How to read the token estimates</summary>
       <p>Each T-shirt size estimates total coding-agent input and output tokens for one domain. It covers source review, implementation, tests, Android and iOS acceptance, and one fix cycle. These planning estimates credit reusable Hypergolic code and assume one viable backend. Adding them together would double-count shared work.</p>
@@ -55,7 +55,7 @@ const filterOptions = [
           <th scope="col" role="columnheader">Capability domain</th>
           <th scope="col" role="columnheader">{capabilityRelease}</th>
           <th scope="col" role="columnheader">What a napplet gets</th>
-          <th scope="col" role="columnheader">Remaining work</th>
+          <th scope="col" role="columnheader">Limits and remaining work</th>
           <th scope="col" role="columnheader">Size estimate<br /><small>Agent tokens</small></th>
         </tr></thead>
         <tbody id="capability-rows" role="rowgroup">
@@ -82,7 +82,7 @@ const filterOptions = [
               </td>
               <td class="cap-detail" role="cell"><span class="cap-mobile-label" aria-hidden="true">What a napplet gets</span>{detail}</td>
               <td class="cap-remaining" role="cell">
-                <span class="cap-mobile-label" aria-hidden="true">Remaining work</span>
+                <span class="cap-mobile-label" aria-hidden="true">Limits and remaining work</span>
                 {remaining}
                 <span class="cap-links">{references.map(ref => <a href={ref.url}>{ref.label}</a>)}</span>
               </td>
@@ -101,8 +101,9 @@ const filterOptions = [
       </table>
     </div>
     <p id="cap-empty" class="cap-empty" hidden>Try another domain or choose a different support status.</p>
-    <p class="cap-sources muted">Support was reviewed against {capabilityRelease} on <time datetime={capabilityReviewDate}>{reviewedOn}</time>. Each audited row links to the release code and the draft revision used.
+    <p class="cap-sources muted">Support was reviewed against {capabilityRelease} on <time datetime={capabilityReviewDate}>{reviewedOn}</time>. See the release code and draft linked in each supported row.
       <span class="cap-links">
+        <a href={`${releaseSource}/docs/conformance.md`}>Protocol checks</a>
         <a href={`${releaseSource}/src/runtime/support-report.ts`}>Release support report</a>
         <a href="https://github.com/napplet/naps/blob/005a70fd3e3f80f8221219c298c3a74170735b82/README.md">NAP registry</a>
         <a href="https://github.com/napplet/naps/pulls">Upstream proposals</a>

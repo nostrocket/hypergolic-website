@@ -1,5 +1,5 @@
 import { createStore, aggregate, LIMITS } from './model.js';
-import { capabilities, capabilityRelease, releaseSource, support } from '../data/capabilities.ts';
+import { auditedDraft, capabilities, capabilityRelease, releaseSource, support } from '../data/capabilities.ts';
 import {
   lookup,
   catalogueURL,
@@ -149,7 +149,7 @@ function supportDetail(domain) {
     supportBadge(row?.status ?? 'none', ''),
     element('p', row?.detail ?? 'This release has no napplet API for this domain.'),
   );
-  if (row?.status === 'partial') panel.append(element('p', row.remaining, 'muted'));
+  if (row && row.status !== 'none') panel.append(element('p', row.remaining, 'muted'));
   panel.append(row
     ? link('View in the capability table', '/capabilities/?q=' + encodeURIComponent(domain))
     : link('Release support report', `${releaseSource}/src/runtime/support-report.ts`));
@@ -237,7 +237,10 @@ function featureDetail(domain, eligible, metric, query, page) {
       ),
     );
   if (info.contextURL) refs.append(' · ', link(info.context, info.contextURL));
-  if (!info.spec) refs.append(' · No pinned specification inspected.');
+  const row = releaseCapabilities.get(domain);
+  const draft = row && auditedDraft(row);
+  if (draft && draft !== info.spec) refs.append(' · ', link(`Draft used for ${capabilityRelease}`, draft));
+  if (!info.spec && !draft) refs.append(' · No pinned specification inspected.');
   if (!eligible.length) {
     box.append(
       refs,
